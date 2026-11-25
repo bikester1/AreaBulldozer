@@ -85,6 +85,17 @@ export const deletionUndoCount$ = bindValue<number>(
     0
 );
 
+export const undoPreviewTotal$ = bindValue<number>(mod.id, "undoPreviewTotal", 0);
+
+export const undoPreviewWithoutUndo$ = bindValue<number>(mod.id, "undoPreviewWithoutUndo", 0);
+export const undoPreviewWithoutUndoKinds$ = bindValue<number>(mod.id, "undoPreviewWithoutUndoKinds", 0);
+
+export const lastDeletionWithoutUndo$ = bindValue<number>(mod.id, "lastDeletionWithoutUndo", 0);
+
+export const lastUndoRestored$ = bindValue<number>(mod.id, "lastUndoRestored", 0);
+
+export const lastUndoSkipped$ = bindValue<number>(mod.id, "lastUndoSkipped", 0);
+
 export const brushRadius$ = bindValue<number>(mod.id, "brushRadius", 30);
 
 // Legacy binding

@@ -35,7 +35,8 @@ namespace AreaBulldozer.Tools
             public ObjectTransform? ParentTransform;
             public Relative? Relative;
             public Attached? Attachment;
-            public bool WasInParentBuffer;
+            public ObjectChild? ParentEntry;
+            public PointMarkerSnapshot? PointMarker;
         }
 
         private struct SurfaceSnapshot
@@ -50,14 +51,15 @@ namespace AreaBulldozer.Tools
         private readonly List<DecorationSnapshot> m_DecorationUndo = new();
         private readonly List<SurfaceSnapshot> m_SurfaceUndo = new();
 
-        private void RecordDecorationForUndo(Entity entity)
+        private bool TryRecordDecorationForUndo(Entity entity, bool record, bool pointMarker = false)
         {
             if ((EntityManager.HasBuffer<ObjectChild>(entity) &&
                  EntityManager.GetBuffer<ObjectChild>(entity, true).Length > 0) ||
                 !EntityManager.HasComponent<ObjectTransform>(entity) ||
-                !TryGetUndoPrefab<ObjectData>(entity, out Entity prefab))
+                !TryGetUndoPrefab<ObjectData>(entity, out Entity prefab) ||
+                (pointMarker && EntityManager.GetComponentData<ObjectData>(prefab).m_Archetype.Equals(default(EntityArchetype))))
             {
-                return;
+                return false;
             }
 
             Entity owner = ReadUndoComponent<Owner>(entity)?.m_Owner ?? Entity.Null;
@@ -71,10 +73,15 @@ namespace AreaBulldozer.Tools
             }
 
             if ((hasIndexedParent && (indexedParent == Entity.Null || indexedParent != parent)) ||
-                (parent != Entity.Null && !CanRestoreDecorationParent(parent)) ||
-                (attachmentParent != Entity.Null && !CanRestoreDecorationParent(attachmentParent)))
+                (parent != Entity.Null && !CanRestoreDecorationParent(parent, preview: !record)) ||
+                (attachmentParent != Entity.Null && !CanRestoreDecorationParent(attachmentParent, preview: !record)))
             {
-                return;
+                return false;
+            }
+
+            if (!record)
+            {
+                return true;
             }
 
             CustomMeshColor[] colors = null;
@@ -84,6 +91,7 @@ namespace AreaBulldozer.Tools
                 colors = CopyUndoBuffer<CustomMeshColor>(entity);
             }
 
+            int parentIndex = FindDecorationChild(parent, entity);
             m_DecorationUndo.Add(new DecorationSnapshot
             {
                 Original = entity,
@@ -100,13 +108,15 @@ namespace AreaBulldozer.Tools
                 ParentTransform = parent == Entity.Null ? null : ReadUndoComponent<ObjectTransform>(parent),
                 Relative = ReadUndoComponent<Relative>(entity),
                 Attachment = attachmentParent == Entity.Null ? null : attachment,
-                WasInParentBuffer = FindDecorationChild(parent, entity) >= 0
+                ParentEntry = parentIndex < 0 ? (ObjectChild?)null : EntityManager.GetBuffer<ObjectChild>(parent, true)[parentIndex],
+                PointMarker = pointMarker ? CapturePointMarker(entity) : (PointMarkerSnapshot?)null
             });
+            return true;
         }
 
-        private bool CanRestoreDecorationParent(Entity parent)
+        private bool CanRestoreDecorationParent(Entity parent, bool preview = false)
         {
-            return IsEntityUsable(parent, allowOverridden: true) && !m_PendingDeletion.Contains(parent);
+            return IsEntityUsable(parent, allowOverridden: true) && !IsPendingUndoDeletion(parent, preview);
         }
 
         private int FindDecorationChild(Entity parent, Entity child)
@@ -126,7 +136,7 @@ namespace AreaBulldozer.Tools
             return -1;
         }
 
-        private void RecordSurfaceForUndo(Entity entity)
+        private bool TryRecordSurfaceForUndo(Entity entity, bool record)
         {
             if (EntityManager.HasComponent<Owner>(entity) ||
                 EntityManager.HasComponent<Game.Areas.Lot>(entity) ||
@@ -136,12 +146,17 @@ namespace AreaBulldozer.Tools
                 !EntityManager.HasBuffer<AreaNode>(entity) ||
                 !TryGetUndoPrefab<AreaData>(entity, out Entity prefab))
             {
-                return;
+                return false;
             }
 
             if (EntityManager.GetBuffer<AreaNode>(entity, true).Length < 3)
             {
-                return;
+                return false;
+            }
+
+            if (!record)
+            {
+                return true;
             }
 
             m_SurfaceUndo.Add(new SurfaceSnapshot
@@ -152,6 +167,7 @@ namespace AreaBulldozer.Tools
                 Nodes = CopyUndoBuffer<AreaNode>(entity),
                 IsSurface = EntityManager.HasComponent<AreaSurface>(entity)
             });
+            return true;
         }
 
         private bool TryGetUndoPrefab<T>(Entity entity, out Entity prefab)
@@ -267,18 +283,25 @@ namespace AreaBulldozer.Tools
                 {
                     attachment.m_OldParent = Entity.Null;
                     SetUndoComponent(entity, attachment);
+                }
+                if (saved.PointMarker is PointMarkerSnapshot marker)
+                {
+                    RestorePointMarker(entity, in marker);
+                }
+                if (saved.Attachment.HasValue || saved.PointMarker.HasValue)
+                {
                     EntityManager.AddComponent<Created>(entity);
                 }
                 EntityManager.AddComponent<Updated>(entity);
                 EntityManager.AddComponent<BatchesUpdated>(entity);
 
-                if (saved.WasInParentBuffer)
+                if (saved.ParentEntry is ObjectChild entry)
                 {
                     int oldIndex = FindDecorationChild(saved.Parent, saved.Original);
                     DynamicBuffer<ObjectChild> children = EntityManager.HasBuffer<ObjectChild>(saved.Parent)
                         ? EntityManager.GetBuffer<ObjectChild>(saved.Parent)
                         : EntityManager.AddBuffer<ObjectChild>(saved.Parent);
-                    ObjectChild entry = new ObjectChild { m_SubObject = entity };
+                    entry.m_SubObject = entity;
                     if (oldIndex >= 0)
                     {
                         children[oldIndex] = entry;

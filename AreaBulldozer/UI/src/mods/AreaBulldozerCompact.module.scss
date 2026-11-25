@@ -34,6 +34,30 @@ $iconSize: 18rem;
     -webkit-appearance: none;
 }
 
+.selectionControls {
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.undoStatus,
+.undoWarning {
+    margin-top: 3rem;
+    padding: 0 2rem;
+    font-size: 13rem;
+    line-height: 1.2;
+    color: #d9e9f5;
+}
+
+.undoWarning {
+    color: #ffe6b0;
+}
+
+.selectionButtons + .undoStatus,
+.selectionButtons + .undoWarning {
+    margin-top: 8rem;
+}
+
 .selectionButtons,
 .selectionShapes {
     display: flex;

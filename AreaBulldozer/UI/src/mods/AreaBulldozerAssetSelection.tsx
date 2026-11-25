@@ -4,6 +4,7 @@ import { useLocalization } from "cs2/l10n";
 import mod from "mod.json";
 import { BindingKeys, getToolPanelScale, isToolActive$, uiScale$ } from "../bindings";
 import { useSafeValue } from "./useSafeValue";
+import { VanillaComponentResolver } from "./VanillaComponentResolver";
 import { AreaBulldozerTooltip as Tooltip } from "./AreaBulldozerTooltip";
 import styles from "./AreaBulldozerAssetSelection.module.scss";
 
@@ -200,7 +201,8 @@ export function AreaBulldozerAssetSelectionWindow() {
         showWindow(false);
     };
     if (!shown) return null;
-    return <div ref={panel} className={`${styles.window} ${dragging ? styles.dragging : ""}`}
+    const panelTheme = VanillaComponentResolver.instance.toolOptionsPanelTheme?.toolOptionsPanel;
+    return <div ref={panel} className={`${panelTheme ?? styles.fallbackBackground} ${styles.window} ${dragging ? styles.dragging : ""}`}
         style={{ left: `${position.x}px`, top: `${position.y}px`, width: `${345 * scale}rem`, height: `${height * scale}px`, fontSize: `${12 * scale}rem` }}
         onMouseEnter={() => setPointer(true)} onMouseLeave={() => { if (!drag.current && !resizeSession.current) setPointer(false); }}
         onMouseDown={event => event.stopPropagation()} onMouseUp={event => event.stopPropagation()}

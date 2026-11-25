@@ -166,7 +166,7 @@
 	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-area-bulldozer-area-deletion-tool-with-object-filters.1937211/" />
 
 	<!-- Mod version -->
-	<ModVersion Value="2.2.2" />
+	<ModVersion Value="2.2.6" />
 
 	<!--
 	Recommended game version.
@@ -197,9 +197,8 @@
 	<ChangeLog>
 		Latest changes
 
-		- fixed: the asset list ("Only selected assets") no longer deletes other assets, e.g. spawn locations of nearby buildings
-		- fixed: tooltips near the screen edge now open on the other side of the cursor instead of being cut off
-		- performance fixes	(making filter changes and index rebuilds faster)
+		- fixed an issue where pedestrian access location markers could be picked with the eyedropper but were missed by the area preview and deletion tool.
+		- ui changes asset list
 	</ChangeLog>
 
 	<!--Optional external links for your own mod.-->

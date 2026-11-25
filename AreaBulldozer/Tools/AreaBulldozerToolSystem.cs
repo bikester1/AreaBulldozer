@@ -453,7 +453,6 @@ namespace AreaBulldozer.Tools
                     {
                         ComponentType.ReadOnly<Deleted>(),
                         ComponentType.ReadOnly<Temp>(),
-                        ComponentType.ReadOnly<Overridden>(),
                         ComponentType.ReadOnly<Plant>(),
                         ComponentType.ReadOnly<Tree>(),
                         ComponentType.ReadOnly<
@@ -647,6 +646,7 @@ namespace AreaBulldozer.Tools
             // Entities of the previous city are gone: build from scratch.
             MarkSpatialIndexStale();
             ClearPrefabTraitsCache();
+            ClearUndoPreview();
             ClearDeletionUndo();
             ClearAssetSelectionUndo();
             ResetAssetFilterRuntime();

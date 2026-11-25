@@ -56,22 +56,29 @@ namespace AreaBulldozer.Tools
         private readonly List<NetworkSnapshot> m_NetworkUndo = new();
         private readonly Dictionary<Entity, NetworkNodeSnapshot> m_NetworkUndoNodes = new();
 
-        private void RecordNetworkForUndo(Entity entity)
+        private bool TryRecordNetworkForUndo(Entity entity, bool record)
         {
             if (!EntityManager.HasComponent<Edge>(entity) ||
                 !EntityManager.HasComponent<Curve>(entity) ||
                 !EntityManager.HasComponent<NetComposition>(entity) ||
                 !TryGetUndoPrefab<NetData>(entity, out Entity prefab))
             {
-                return;
+                return false;
             }
 
             Edge edge = EntityManager.GetComponentData<Edge>(entity);
-            if (!CaptureNetworkUndoNode(edge.m_Start, prefab) || !CaptureNetworkUndoNode(edge.m_End, prefab))
+            if (!CanCaptureNetworkUndoNode(edge.m_Start) || !CanCaptureNetworkUndoNode(edge.m_End))
             {
-                return;
+                return false;
             }
 
+            if (!record)
+            {
+                return true;
+            }
+
+            CaptureNetworkUndoNode(edge.m_Start, prefab);
+            CaptureNetworkUndoNode(edge.m_End, prefab);
             m_NetworkUndo.Add(new NetworkSnapshot
             {
                 Original = entity,
@@ -94,19 +101,17 @@ namespace AreaBulldozer.Tools
                     ? CopyUndoBuffer<ConnectedNode>(entity)
                     : Array.Empty<ConnectedNode>()
             });
+            return true;
         }
 
-        private bool CaptureNetworkUndoNode(Entity entity, Entity edgePrefab)
+        private bool CanCaptureNetworkUndoNode(Entity entity) =>
+            IsEntityUsable(entity, allowOverridden: true) && EntityManager.HasComponent<NetNode>(entity);
+
+        private void CaptureNetworkUndoNode(Entity entity, Entity edgePrefab)
         {
             if (m_NetworkUndoNodes.ContainsKey(entity))
             {
-                return true;
-            }
-
-            if (!IsEntityUsable(entity, allowOverridden: true) ||
-                !EntityManager.HasComponent<NetNode>(entity))
-            {
-                return false;
+                return;
             }
 
             // A junction can use a specialized prefab. The incident edge's
@@ -128,7 +133,6 @@ namespace AreaBulldozer.Tools
                 Native = EntityManager.HasComponent<Native>(entity),
                 EditorContainer = ReadUndoComponent<Game.Tools.EditorContainer>(entity)
             });
-            return true;
         }
 
         private bool IsNetworkDeletionPending()

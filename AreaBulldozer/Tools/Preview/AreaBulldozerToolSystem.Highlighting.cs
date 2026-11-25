@@ -357,6 +357,7 @@ namespace AreaBulldozer.Tools
         private void ClearSelectionPreview(
             bool resetPreviewState = true)
         {
+            ClearUndoPreview();
             if (m_HighlightedEntities == null)
             {
                 return;

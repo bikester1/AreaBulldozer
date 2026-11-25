@@ -20,14 +20,14 @@
     box-sizing:border-box; padding:0 !important; margin:0 !important; overflow:hidden !important;
     z-index:200 !important; pointer-events:auto !important; color:#eaf1f5;
     border:1rem solid rgba(190,213,232,.25); border-radius:8rem;
-    background:rgba(72,94,83,.66); backdrop-filter:blur(12rem); -webkit-backdrop-filter:blur(12rem);
     box-shadow:0 8rem 25rem rgba(0,0,0,.4);
 }
+.fallbackBackground { background:rgba(47,70,88,.78); backdrop-filter:blur(12rem); -webkit-backdrop-filter:blur(12rem); }
 .window * { box-sizing:border-box; pointer-events:auto; }
 .window button { display:flex; flex-direction:row; align-items:center; justify-content:center; padding:.25em .42em; font-size:.916667em; white-space:nowrap; }
 .window button span { display:block; white-space:nowrap; }
 .window .disabled { opacity:.4; cursor:default; }
-.header { position:relative; display:flex !important; flex-direction:row !important; flex:0 0 auto; align-items:center; justify-content:space-between; width:100%; height:28rem; min-height:28rem; margin:0; padding:0 8rem; white-space:nowrap; cursor:move; user-select:none; background:rgba(9,21,20,.88); border-bottom:1rem solid rgba(190,213,232,.18); }
+.header { position:relative; display:flex !important; flex-direction:row !important; flex:0 0 auto; align-items:center; justify-content:space-between; width:100%; height:28rem; min-height:28rem; margin:0; padding:0 8rem; white-space:nowrap; cursor:move; user-select:none; background:rgba(6,15,22,.50); border-bottom:1rem solid rgba(190,213,232,.18); }
 .header strong { position:static; display:block !important; flex:1 1 auto; min-width:0; margin:0; padding:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13rem; line-height:18rem; transform:none; }
 .header button { position:static; flex:0 0 auto; margin:0 0 0 7rem; width:18rem; height:22rem; min-height:0; padding:0; line-height:18rem; color:#fff; transform:none; }
 .controls { display:flex; flex-direction:column; flex:0 0 auto; padding:.416667em .833333em .5em; border-bottom:1rem solid rgba(190,213,232,.22); }

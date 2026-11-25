@@ -99,6 +99,24 @@ namespace AreaBulldozer.UISystems
             AddUpdateBinding(new GetterValueBinding<int>(group,
                 AreaBulldozerUIBindingConstants.DeletionUndoCount,
                 () => m_Tool?.DeletionUndoCount ?? 0));
+            AddUpdateBinding(new GetterValueBinding<int>(group,
+                AreaBulldozerUIBindingConstants.UndoPreviewTotal,
+                () => m_Tool?.UndoPreviewTotal ?? 0));
+            AddUpdateBinding(new GetterValueBinding<int>(group,
+                AreaBulldozerUIBindingConstants.UndoPreviewWithoutUndo,
+                () => m_Tool?.UndoPreviewWithoutUndo ?? 0));
+            AddUpdateBinding(new GetterValueBinding<int>(group,
+                AreaBulldozerUIBindingConstants.UndoPreviewWithoutUndoKinds,
+                () => m_Tool?.UndoPreviewWithoutUndoKinds ?? 0));
+            AddUpdateBinding(new GetterValueBinding<int>(group,
+                AreaBulldozerUIBindingConstants.LastDeletionWithoutUndo,
+                () => m_Tool?.LastDeletionWithoutUndo ?? 0));
+            AddUpdateBinding(new GetterValueBinding<int>(group,
+                AreaBulldozerUIBindingConstants.LastUndoRestored,
+                () => m_Tool?.LastUndoRestored ?? 0));
+            AddUpdateBinding(new GetterValueBinding<int>(group,
+                AreaBulldozerUIBindingConstants.LastUndoSkipped,
+                () => m_Tool?.LastUndoSkipped ?? 0));
 
             AddUpdateBinding(new GetterValueBinding<int>(group,
                 AreaBulldozerUIBindingConstants.HeightFilter,

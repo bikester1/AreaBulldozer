@@ -438,9 +438,16 @@ namespace AreaBulldozer.Tools
                 return true;
             }
 
-            if (!IsEntityUsable(
-                    entity,
-                    allowOverridden: kind == SpatialCandidateKind.MissingAsset))
+            bool pedestrianAccess = (kind == SpatialCandidateKind.StaticObject ||
+                kind == SpatialCandidateKind.SpawnLocation) && IsPedestrianAccessLocation(entity);
+            // The broad object query also finds access markers without native SpawnLocation or Marker.
+            // Index them once as spawn locations, including instances tagged Overridden.
+            if (kind == SpatialCandidateKind.SpawnLocation && pedestrianAccess)
+            {
+                return false;
+            }
+
+            if (!IsEntityUsable(entity, allowOverridden: kind == SpatialCandidateKind.MissingAsset || pedestrianAccess))
             {
                 return false;
             }
@@ -463,6 +470,12 @@ namespace AreaBulldozer.Tools
                 !IsRootBuildingEntity(entity))
             {
                 return false;
+            }
+
+            if (pedestrianAccess)
+            {
+                candidate = new SpatialCandidate(entity, position, SpatialCandidateKind.SpawnLocation, StaticObjectCategory.None);
+                return true;
             }
 
             if (kind == SpatialCandidateKind.StaticObject &&

@@ -195,6 +195,7 @@ namespace AreaBulldozer.Tools
             long previewStart = PerfTrace.Begin();
 
             m_NextHighlightedEntities.Clear();
+            m_PreviewUndoTargets.Clear();
 
             float radius =
                 CurrentRadius;
@@ -331,11 +332,7 @@ namespace AreaBulldozer.Tools
                     continue;
                 }
 
-                if (!IsEntityUsable(
-                        entity,
-                        allowOverridden:
-                            candidate.IsMissingAsset || candidate.IsAssetLane ||
-                            (candidate.IsVegetation && filters.IncludeOverriddenVegetation)))
+                if (!IsSelectionCandidateUsable(in candidate, in filters))
                 {
                     continue;
                 }
@@ -381,12 +378,6 @@ namespace AreaBulldozer.Tools
                     continue;
                 }
 
-                if (candidate.IsBuilding)
-                {
-                    AddBuildingPreviewHierarchy(entity);
-                    continue;
-                }
-
                 if (candidate.IsCar)
                 {
                     entity = GetSelectedCarRoot(entity);
@@ -410,6 +401,17 @@ namespace AreaBulldozer.Tools
                     }
                 }
 
+                if (!m_PreviewUndoTargets.ContainsKey(entity))
+                {
+                    m_PreviewUndoTargets.Add(entity, candidate);
+                }
+
+                if (candidate.IsBuilding)
+                {
+                    AddBuildingPreviewHierarchy(entity);
+                    continue;
+                }
+
                 if (candidate.IsAssetLane &&
                     (IsStandaloneAssetLane(entity) || IsAssetMarkerNetwork(entity)) &&
                     EntityManager.HasBuffer<Game.Net.SubLane>(entity))
@@ -428,6 +430,7 @@ namespace AreaBulldozer.Tools
                 AddEntityToNextPreview(entity);
             }
 
+            UpdateUndoPreviewCounts();
             int previewCount = m_NextHighlightedEntities.Count;
             ApplyPreviewHighlightDiff();
             selectedBuildings.Clear();

@@ -47,6 +47,12 @@ import {
     useCompactToolPanel$,
     useFilterProfiles$,
     deletionUndoCount$,
+    undoPreviewTotal$,
+    undoPreviewWithoutUndo$,
+    undoPreviewWithoutUndoKinds$,
+    lastDeletionWithoutUndo$,
+    lastUndoRestored$,
+    lastUndoSkipped$,
     isEditorMode$,
 } from "../bindings";
 import {
@@ -68,6 +74,21 @@ const SHAPE_POLYLINE = 4;
 
 const VANILLA_BULLDOZER_LAUNCHER_MODE = 1;
 const MAIN_FILTER_COLUMNS = 8;
+
+// Bit positions follow SpatialCandidateKind in the tool.
+const UNDO_PREVIEW_KIND_LABELS = [
+    ["MissingAssets", "Fehlende Assets"],
+    ["VegetationShort", "Vegetation"],
+    ["Buildings", "Gebäude"],
+    ["Cars", "Autos"],
+    ["Roads", "Straßen"],
+    ["Paths", "Fußwege"],
+    ["Railways", "Gleise"],
+    ["SurfacesShort", "Flächen"],
+    ["StaticObjectsShort", "Props / Marker"],
+    ["SpawnLocations", "Spawnpunkte"],
+    ["AssetLanes", "Asset Lanes"],
+] as const;
 
 const freeAreaPolygon$ = bindValue<boolean>(
     mod.id,
@@ -293,6 +314,12 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
         const isEditorMode = useSafeValue("isEditorMode$", isEditorMode$, false);
         const compact = useSafeValue("useCompactToolPanel$", useCompactToolPanel$, false);
         const deletionUndoCount = useSafeValue("deletionUndoCount$", deletionUndoCount$, 0);
+        const undoPreviewTotal = useSafeValue("undoPreviewTotal$", undoPreviewTotal$, 0);
+        const undoPreviewWithoutUndo = useSafeValue("undoPreviewWithoutUndo$", undoPreviewWithoutUndo$, 0);
+        const undoPreviewWithoutUndoKinds = useSafeValue("undoPreviewWithoutUndoKinds$", undoPreviewWithoutUndoKinds$, 0);
+        const lastDeletionWithoutUndo = useSafeValue("lastDeletionWithoutUndo$", lastDeletionWithoutUndo$, 0);
+        const lastUndoRestored = useSafeValue("lastUndoRestored$", lastUndoRestored$, 0);
+        const lastUndoSkipped = useSafeValue("lastUndoSkipped$", lastUndoSkipped$, 0);
 
         const brushRadius = useSafeValue(
             "brushRadius$",
@@ -518,6 +545,11 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
         }
 
         const scale = getToolPanelScale(uiScalePercent);
+        const unsupportedKinds = undoPreviewWithoutUndoKinds === 0
+            ? ""
+            : UNDO_PREVIEW_KIND_LABELS.filter((_, index) => (undoPreviewWithoutUndoKinds & (1 << index)) !== 0)
+                .map(([key, fallback]) => text(key, fallback))
+                .join(" · ");
 
         const treeAgeLabels = [
             text("TreeAgeAll", "Alle Pflanzen"),
@@ -681,81 +713,110 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
 
                 <CompactToolSection title={text("Selection", "Auswahl")}>
                     <div
-                        className={styles.selectionButtons}
+                        className={styles.selectionControls}
                         style={{ width: `${MAIN_FILTER_COLUMNS * (iconButtonSize(compact, scale) + 4)}rem` }}
                     >
-                        <IconToolButton
-                            icon="undo"
-                            disabled={deletionUndoCount === 0}
-                            tooltipTitle={text("UndoDeletion", "Letzte Löschaktion rückgängig")}
-                            tooltipText={text(
-                                "UndoDeletionTooltip",
-                                "Macht die letzte Löschaktion rückgängig ({count}). Gebäude werden neu aufgebaut. Pkw und ihre Anhänger werden nach Möglichkeit wiederhergestellt. Straßen, Fußwege und Schienen werden mit ihren Verbindungen wiederhergestellt."
-                            ).replace("{count}", String(deletionUndoCount))}
-                            onSelect={() => trigger(mod.id, BindingKeys.undoDeletion)}
-                        />
-                        <div className={styles.selectionShapes}>
+                        <div className={styles.selectionButtons}>
                             <IconToolButton
-                                icon="circle"
-                                selected={isCircle}
-                                tooltipTitle={text("Circle", "Kreis")}
+                                icon="undo"
+                                disabled={deletionUndoCount === 0}
+                                tooltipTitle={text("UndoDeletion", "Letzte Löschaktion rückgängig")}
                                 tooltipText={text(
-                                    "CircleTooltip",
-                                    "Runde Auswahlfläche um den Mauszeiger."
-                                )}
-                                onSelect={() => setShape(SHAPE_CIRCLE)}
+                                    "UndoDeletionTooltip",
+                                    "Macht die letzte Löschaktion rückgängig ({count}). Gebäude werden neu aufgebaut. Pkw und ihre Anhänger werden nach Möglichkeit wiederhergestellt. Straßen, Fußwege und Schienen werden mit ihren Verbindungen wiederhergestellt."
+                                ).replace("{count}", String(deletionUndoCount))}
+                                onSelect={() => trigger(mod.id, BindingKeys.undoDeletion)}
                             />
+                            <div className={styles.selectionShapes}>
+                                <IconToolButton
+                                    icon="circle"
+                                    selected={isCircle}
+                                    tooltipTitle={text("Circle", "Kreis")}
+                                    tooltipText={text(
+                                        "CircleTooltip",
+                                        "Runde Auswahlfläche um den Mauszeiger."
+                                    )}
+                                    onSelect={() => setShape(SHAPE_CIRCLE)}
+                                />
 
-                            <IconToolButton
-                                icon="square"
-                                selected={isSquare}
-                                tooltipTitle={text("Square", "Quadrat")}
-                                tooltipText={text(
-                                    "SquareTooltip",
-                                    "Quadratische Auswahlfläche, drehbar mit gehaltener rechter Maustaste."
-                                )}
-                                onSelect={() => setShape(SHAPE_SQUARE)}
-                            />
+                                <IconToolButton
+                                    icon="square"
+                                    selected={isSquare}
+                                    tooltipTitle={text("Square", "Quadrat")}
+                                    tooltipText={text(
+                                        "SquareTooltip",
+                                        "Quadratische Auswahlfläche, drehbar mit gehaltener rechter Maustaste."
+                                    )}
+                                    onSelect={() => setShape(SHAPE_SQUARE)}
+                                />
 
-                            <IconToolButton
-                                icon="triangle"
-                                selected={isTriangle}
-                                tooltipTitle={text("Triangle", "Dreieck")}
-                                tooltipText={text(
-                                    "TriangleTooltip",
-                                    "Gleichseitige Auswahlfläche. Größe wie beim normalen Pinsel; mit gehaltener rechter Maustaste drehbar."
-                                )}
-                                onSelect={() => setShape(SHAPE_TRIANGLE)}
-                            />
+                                <IconToolButton
+                                    icon="triangle"
+                                    selected={isTriangle}
+                                    tooltipTitle={text("Triangle", "Dreieck")}
+                                    tooltipText={text(
+                                        "TriangleTooltip",
+                                        "Gleichseitige Auswahlfläche. Größe wie beim normalen Pinsel; mit gehaltener rechter Maustaste drehbar."
+                                    )}
+                                    onSelect={() => setShape(SHAPE_TRIANGLE)}
+                                />
 
-                            <IconToolButton
-                                icon="polyline"
-                                selected={isPolyline}
-                                tooltipTitle={text(
-                                    "MultiPointLine",
-                                    "Mehrpunktlinie"
-                                )}
-                                tooltipText={text(
-                                    "MultiPointLineTooltip",
-                                    "2 bis 15 Punkte mit geraden oder abgerundeten Übergängen. Linksklick setzt Punkte, Doppelklick schließt ab und löscht. Rechtsklick entfernt den letzten Punkt, Esc bricht ab."
-                                )}
-                                onSelect={() => setShape(SHAPE_POLYLINE)}
-                            />
+                                <IconToolButton
+                                    icon="polyline"
+                                    selected={isPolyline}
+                                    tooltipTitle={text(
+                                        "MultiPointLine",
+                                        "Mehrpunktlinie"
+                                    )}
+                                    tooltipText={text(
+                                        "MultiPointLineTooltip",
+                                        "2 bis 15 Punkte mit geraden oder abgerundeten Übergängen. Linksklick setzt Punkte, Doppelklick schließt ab und löscht. Rechtsklick entfernt den letzten Punkt, Esc bricht ab."
+                                    )}
+                                    onSelect={() => setShape(SHAPE_POLYLINE)}
+                                />
 
-                            <IconToolButton
-                                icon="polygon"
-                                selected={isFreeAreaPolygon}
-                                tooltipTitle={text(
-                                    "FreeAreaPolygon",
-                                    "Freie Fläche"
-                                )}
-                                tooltipText={text(
-                                    "FreeAreaPolygonTooltip",
-                                    "Beliebig viele Eckpunkte definieren eine freie Löschfläche. Linksklick setzt Punkte. Klick auf den ersten Punkt oder Doppelklick schließt das Polygon und löscht den Inhalt. Rechtsklick entfernt den letzten Punkt, Esc verwirft die Auswahl."
-                                )}
-                                onSelect={setFreeAreaPolygon}
-                            />
+                                <IconToolButton
+                                    icon="polygon"
+                                    selected={isFreeAreaPolygon}
+                                    tooltipTitle={text(
+                                        "FreeAreaPolygon",
+                                        "Freie Fläche"
+                                    )}
+                                    tooltipText={text(
+                                        "FreeAreaPolygonTooltip",
+                                        "Beliebig viele Eckpunkte definieren eine freie Löschfläche. Linksklick setzt Punkte. Klick auf den ersten Punkt oder Doppelklick schließt das Polygon und löscht den Inhalt. Rechtsklick entfernt den letzten Punkt, Esc verwirft die Auswahl."
+                                    )}
+                                    onSelect={setFreeAreaPolygon}
+                                />
+                            </div>
                         </div>
+                        {undoPreviewTotal > 0 && (
+                            <div className={undoPreviewWithoutUndo > 0 ? styles.undoWarning : styles.undoStatus}>
+                                {undoPreviewWithoutUndo > 0
+                                    ? text("UndoPreview", "{total} ausgewählt · {withoutUndo} ohne Undo")
+                                        .replace("{total}", String(undoPreviewTotal))
+                                        .replace("{withoutUndo}", String(undoPreviewWithoutUndo))
+                                    : text("UndoPreviewSelection", "{total} ausgewählt")
+                                        .replace("{total}", String(undoPreviewTotal))}
+                                {unsupportedKinds && <div>{unsupportedKinds}</div>}
+                            </div>
+                        )}
+                        {(lastUndoRestored > 0 || lastUndoSkipped > 0) && (
+                            <div className={lastUndoSkipped > 0 ? styles.undoWarning : styles.undoStatus}>
+                                {lastUndoSkipped > 0
+                                    ? text("UndoResult", "Undo: {restored} wiederhergestellt · {skipped} übersprungen")
+                                        .replace("{restored}", String(lastUndoRestored))
+                                        .replace("{skipped}", String(lastUndoSkipped))
+                                    : text("UndoResultRestored", "Undo: {restored} wiederhergestellt")
+                                        .replace("{restored}", String(lastUndoRestored))}
+                            </div>
+                        )}
+                        {lastDeletionWithoutUndo > 0 && (
+                            <div className={styles.undoWarning}>
+                                {text("DeletedWithoutUndo", "Ohne Undo gelöscht: {count}")
+                                    .replace("{count}", String(lastDeletionWithoutUndo))}
+                            </div>
+                        )}
                     </div>
                 </CompactToolSection>
 

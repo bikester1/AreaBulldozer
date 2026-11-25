@@ -154,6 +154,54 @@ namespace AreaBulldozer.Tools
             return false;
         }
 
+        private void LogPedestrianAccessSelection(
+            List<SpatialCandidate> candidates, in FilterSnapshot filters, Unity.Mathematics.float2 center, float radius)
+        {
+            if (!Mod.DiagnosticLoggingEnabled || Mod.Settings?.AssetFilterEnabled != true)
+            {
+                return;
+            }
+
+            EnsureAssetFilter();
+            bool accessPrefabSelected = false;
+            foreach (Entity prefab in m_AssetFilterPrefabs)
+            {
+                if (EntityManager.Exists(prefab) && HasPrefabTrait(prefab, PrefabTraits.PedestrianAccessLocation))
+                {
+                    accessPrefabSelected = true;
+                    break;
+                }
+            }
+
+            if (!accessPrefabSelected)
+            {
+                return;
+            }
+
+            int nearby = 0;
+            int prefabMatches = 0;
+            int heightMatches = 0;
+            int inside = 0;
+            foreach (SpatialCandidate candidate in candidates)
+            {
+                if (!candidate.IsSpawnLocation || !IsPedestrianAccessLocation(candidate.Entity))
+                {
+                    continue;
+                }
+
+                nearby++;
+                if (!MatchesAssetFilter(candidate.Entity)) continue;
+                prefabMatches++;
+                if (!MatchesHeightFilter(candidate.Entity)) continue;
+                heightMatches++;
+                if (IsCandidateInsideSelection(in candidate, center, radius)) inside++;
+            }
+
+            SafeLogInfo($"Pedestrian Access Location: local indexed candidates {nearby}, " +
+                $"asset matches {prefabMatches}, height matches {heightMatches} ({m_ActiveHeightFilter}), " +
+                $"inside selection {inside}; props/markers {filters.DeleteStaticObjects}, spawn locations {filters.DeleteSpawnLocations}.");
+        }
+
         private void EnablePickedAssetCategory(Entity target)
         {
             Setting setting = Mod.Settings;
@@ -252,6 +300,13 @@ namespace AreaBulldozer.Tools
                     Mod.Settings.AssetFilterEnabled = true;
                     RecordAssetSelectionUndo(before);
                     EnablePickedAssetCategory(target);
+                    if (Mod.DiagnosticLoggingEnabled && IsPedestrianAccessLocation(target))
+                    {
+                        SafeLogInfo($"Pedestrian Access Location picked: transform {EntityManager.HasComponent<Game.Objects.Transform>(target)}, " +
+                            $"spawn component {EntityManager.HasComponent<Game.Objects.SpawnLocation>(target)}, " +
+                            $"marker component {EntityManager.HasComponent<Game.Objects.Marker>(target)}, " +
+                            $"overridden {!IsEntityUsable(target)}.");
+                    }
                     NotifyAssetFilterChanged();
                     AssetFilterChanged?.Invoke();
                 }

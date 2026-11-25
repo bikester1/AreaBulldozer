@@ -75,10 +75,22 @@ namespace AreaBulldozer.Tools
         }
 
         private bool IsSpawnPointMarker(Entity entity) =>
-            TryGetPointMarkerPrefab(entity, out Entity prefab) &&
-            (EntityManager.HasComponent<Game.Objects.SpawnLocation>(entity) ||
-             (prefab != Entity.Null && EntityManager.Exists(prefab) &&
-              HasPrefabTrait(prefab, PrefabTraits.SpawnLocation)));
+            IsPedestrianAccessLocation(entity) ||
+            (TryGetPointMarkerPrefab(entity, out Entity prefab) &&
+             (EntityManager.HasComponent<Game.Objects.SpawnLocation>(entity) ||
+              (prefab != Entity.Null && EntityManager.Exists(prefab) &&
+               HasPrefabTrait(prefab, PrefabTraits.SpawnLocation))));
+
+        // The native access marker can still be visible and pickable when overridden.
+        private bool IsPedestrianAccessLocation(Entity entity) =>
+            TryGetExistingPrefab(entity, out Entity prefab) &&
+            HasPrefabTrait(prefab, PrefabTraits.PedestrianAccessLocation);
+
+        private bool IsSelectionCandidateUsable(in SpatialCandidate candidate, in FilterSnapshot filters) =>
+            IsEntityUsable(candidate.Entity, allowOverridden:
+                candidate.IsMissingAsset || candidate.IsAssetLane ||
+                (candidate.IsVegetation && filters.IncludeOverriddenVegetation) ||
+                (candidate.IsSpawnLocation && IsPedestrianAccessLocation(candidate.Entity)));
 
         private bool MatchesCurrentMarkerType(in SpatialCandidate candidate)
         {

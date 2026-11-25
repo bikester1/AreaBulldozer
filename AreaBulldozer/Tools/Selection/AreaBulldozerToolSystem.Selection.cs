@@ -61,8 +61,7 @@ namespace AreaBulldozer.Tools
                 new();
 
             HashSet<Entity> selectedAssetLanes = new();
-            HashSet<Entity> selectedDecorations = new();
-            HashSet<Entity> selectedSurfaces = new();
+            Dictionary<Entity, SpatialCandidate> undoTargets = new();
             HashSet<Entity> selectedNetworks = new();
 
             int vegetationCount = 0;
@@ -234,11 +233,7 @@ namespace AreaBulldozer.Tools
                 Entity entity =
                     candidate.Entity;
 
-                if (!IsEntityUsable(
-                        entity,
-                        allowOverridden:
-                            candidate.IsMissingAsset || candidate.IsAssetLane ||
-                            (candidate.IsVegetation && filters.IncludeOverriddenVegetation)))
+                if (!IsSelectionCandidateUsable(in candidate, in filters))
                 {
                     continue;
                 }
@@ -319,6 +314,8 @@ namespace AreaBulldozer.Tools
                     continue;
                 }
 
+                undoTargets.Add(entity, candidate);
+
                 if (candidate.IsMissingAsset)
                 {
                     missingAssetCount++;
@@ -353,21 +350,10 @@ namespace AreaBulldozer.Tools
                 else if (candidate.IsSurfaceArea)
                 {
                     surfaceCount++;
-                    selectedSurfaces.Add(entity);
                 }
                 else if (candidate.IsStaticObject)
                 {
                     staticObjectCount++;
-                    if (candidate.StaticCategory == StaticObjectCategory.GeneralProp ||
-                        candidate.StaticCategory == StaticObjectCategory.StreetLight ||
-                        candidate.StaticCategory == StaticObjectCategory.QuantityObject ||
-                        candidate.StaticCategory == StaticObjectCategory.BrandingObject ||
-                        (candidate.StaticCategory == StaticObjectCategory.ActivityLocation &&
-                         IsStaticObjectEntity(entity) && !TryGetPointMarkerPrefab(entity, out _)))
-                    {
-                        selectedDecorations.Add(entity);
-                    }
-
                     IncrementStaticCategoryCount(
                         candidate.StaticCategory,
                         ref generalPropCount,
@@ -401,8 +387,7 @@ namespace AreaBulldozer.Tools
 
             foreach (Entity lane in selectedAssetLanes)
             {
-                if (EntityManager.HasComponent<Owner>(lane) &&
-                    networkEdgesToDelete.Contains(EntityManager.GetComponentData<Owner>(lane).m_Owner))
+                if (TryGetOwnedAssetLaneEdge(lane, out Entity edge) && networkEdgesToDelete.Contains(edge))
                 {
                     // Deleting the edge already removes its owned lanes.
                     entitiesToDelete.Remove(lane);
@@ -438,6 +423,11 @@ namespace AreaBulldozer.Tools
 
             if (entitiesToDelete.Count == 0)
             {
+                if (!continueUndoStroke)
+                {
+                    LogPedestrianAccessSelection(candidates, in filters, selectionCenter, radius);
+                }
+
                 CancelLargeSelectionConfirmation();
 
                 if (!m_ContinuousDeleteActive)
@@ -548,7 +538,7 @@ namespace AreaBulldozer.Tools
             HashSet<Entity> queuedUpdatedEntities =
                 new();
 
-            if (!continueUndoStroke)
+            if (!continueUndoStroke || !m_ContinuousStrokeRecordedDeletion)
             {
                 ClearDeletionUndo();
             }
@@ -600,31 +590,13 @@ namespace AreaBulldozer.Tools
 
                 if (QueueDeletedComponent(entity, queuedDeletedEntities, commandBuffer))
                 {
-                    if (selectedNetworks.Contains(entity))
+                    if (undoTargets.TryGetValue(entity, out SpatialCandidate target) &&
+                        !TryRecordDeletionUndo(entity, in target, record: true))
                     {
-                        RecordNetworkForUndo(entity);
-                    }
-                    else if (selectedBuildings.Contains(entity))
-                    {
-                        RecordBuildingForUndo(entity);
-                    }
-                    else if (selectedCars.Contains(entity))
-                    {
-                        RecordCarForUndo(entity);
-                    }
-                    else if (selectedDecorations.Contains(entity))
-                    {
-                        RecordDecorationForUndo(entity);
-                    }
-                    else if (selectedSurfaces.Contains(entity))
-                    {
-                        RecordSurfaceForUndo(entity);
-                    }
-                    else if (filters.DeleteTrees)
-                    {
-                        RecordVegetationForUndo(entity);
+                        m_LastDeletionWithoutUndo++;
                     }
 
+                    m_ContinuousStrokeRecordedDeletion = true;
                     queuedCount++;
                 }
             }

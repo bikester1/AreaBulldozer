@@ -36,6 +36,12 @@ namespace AreaBulldozer.UISystems
         public const string DeleteMissingAssets = "deleteMissingAssets";
         public const string DeleteTrees = "deleteTrees";
         public const string DeletionUndoCount = "deletionUndoCount";
+        public const string UndoPreviewTotal = "undoPreviewTotal";
+        public const string UndoPreviewWithoutUndo = "undoPreviewWithoutUndo";
+        public const string UndoPreviewWithoutUndoKinds = "undoPreviewWithoutUndoKinds";
+        public const string LastDeletionWithoutUndo = "lastDeletionWithoutUndo";
+        public const string LastUndoRestored = "lastUndoRestored";
+        public const string LastUndoSkipped = "lastUndoSkipped";
         public const string UndoDeletion = "undoDeletion";
         public const string TreeAgeFilter = "treeAgeFilter";
         public const string IncludeOverriddenVegetation = "includeOverriddenVegetation";

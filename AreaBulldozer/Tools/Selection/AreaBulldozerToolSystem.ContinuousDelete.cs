@@ -16,6 +16,7 @@ namespace AreaBulldozer.Tools
         private const float kContinuousDeleteMaxMoveThreshold = 8f;
 
         private bool m_ContinuousDeleteActive;
+        private bool m_ContinuousStrokeRecordedDeletion;
         private float3 m_LastContinuousDeletePosition;
         private float m_NextContinuousDeleteTime;
         private float m_DeleteVisualFeedbackUntil;
@@ -95,6 +96,7 @@ namespace AreaBulldozer.Tools
 
             if (pressed)
             {
+                m_ContinuousStrokeRecordedDeletion = false;
                 DeleteSelectedObjects();
 
                 m_LastContinuousDeletePosition =
@@ -180,6 +182,7 @@ namespace AreaBulldozer.Tools
             FlushContinuousDeleteLog();
 
             m_ContinuousDeleteActive = false;
+            m_ContinuousStrokeRecordedDeletion = false;
 
             m_LastContinuousDeletePosition =
                 CurrentPosition;

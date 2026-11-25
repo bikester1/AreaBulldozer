@@ -45,6 +45,9 @@ namespace AreaBulldozer.Tools
             m_NetworkUndo.Clear();
             m_NetworkUndoNodes.Clear();
             ClearNetworkTransitUndo();
+            m_LastDeletionWithoutUndo = 0;
+            m_LastUndoRestored = 0;
+            m_LastUndoSkipped = 0;
         }
 
         internal void RequestDeletionUndo()
@@ -55,19 +58,19 @@ namespace AreaBulldozer.Tools
             }
         }
 
-        private void RecordVegetationForUndo(Entity entity)
+        private bool TryRecordVegetationForUndo(Entity entity, bool record)
         {
             if (!EntityManager.HasComponent<Plant>(entity) ||
                 !EntityManager.HasComponent<PrefabRef>(entity) ||
                 !EntityManager.HasComponent<Transform>(entity))
             {
-                return;
+                return false;
             }
 
             Entity prefab = EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab;
             if (!IsEntityUsable(prefab) || !EntityManager.HasComponent<ObjectData>(prefab))
             {
-                return;
+                return false;
             }
 
             bool hadOwner = EntityManager.HasComponent<Owner>(entity);
@@ -80,15 +83,15 @@ namespace AreaBulldozer.Tools
                 parent = indexedParent;
             }
 
-            if ((hadOwner || hasIndexedParent) && !IsRestorableVegetationParent(parent))
+            if ((hadOwner || hasIndexedParent) && !IsRestorableVegetationParent(parent, preview: !record))
             {
-                return;
+                return false;
             }
 
             Attached? attachment = ReadUndoComponent<Attached>(entity);
             if (attachment is Attached attached && (parent == Entity.Null || attached.m_Parent != parent))
             {
-                return;
+                return false;
             }
 
             SubObject? parentEntry = null;
@@ -107,7 +110,12 @@ namespace AreaBulldozer.Tools
 
             if (hasIndexedParent && !parentEntry.HasValue)
             {
-                return;
+                return false;
+            }
+
+            if (!record)
+            {
+                return true;
             }
 
             m_VegetationUndo.Add(new VegetationSnapshot
@@ -127,15 +135,16 @@ namespace AreaBulldozer.Tools
                 ParentTransform = parent == Entity.Null ? null : ReadUndoComponent<Transform>(parent),
                 ParentPrefab = parent == Entity.Null ? null : ReadUndoComponent<PrefabRef>(parent)
             });
+            return true;
         }
 
-        private bool IsRestorableVegetationParent(Entity parent)
+        private bool IsRestorableVegetationParent(Entity parent, bool preview = false)
         {
             bool foundBuilding = false;
             for (int depth = 0; depth < 8; depth++)
             {
                 if (!IsEntityUsable(parent, allowOverridden: true) ||
-                    m_PendingDeletion.Contains(parent) ||
+                    IsPendingUndoDeletion(parent, preview) ||
                     IsNetworkEntity(parent))
                 {
                     return false;
@@ -311,7 +320,9 @@ namespace AreaBulldozer.Tools
                 }
             }
 
-            SafeLogInfo($"Deletion undo: restored {restored}, skipped {skipped}.");
+            m_LastUndoRestored = restored;
+            m_LastUndoSkipped = skipped;
+            SafeLogInfo($"Deletion undo: restored {restored}, skipped {skipped}, without undo {m_LastDeletionWithoutUndo}.");
             return true;
         }
 

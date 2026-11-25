@@ -24,21 +24,26 @@ namespace AreaBulldozer.Tools
 
         private readonly List<BuildingSnapshot> m_BuildingUndo = new();
 
-        private void RecordBuildingForUndo(Entity entity)
+        private bool TryRecordBuildingForUndo(Entity entity, bool record)
         {
             if (!EntityManager.HasComponent<Building>(entity) ||
                 EntityManager.HasComponent<Owner>(entity) ||
                 !EntityManager.HasComponent<Transform>(entity) ||
                 !EntityManager.HasComponent<PrefabRef>(entity))
             {
-                return;
+                return false;
             }
 
             Entity prefab = EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab;
             if (!IsEntityUsable(prefab) || !EntityManager.HasComponent<BuildingData>(prefab) ||
                 !EntityManager.HasComponent<ObjectData>(prefab))
             {
-                return;
+                return false;
+            }
+
+            if (!record)
+            {
+                return true;
             }
 
             Building data = EntityManager.GetComponentData<Building>(entity);
@@ -52,6 +57,7 @@ namespace AreaBulldozer.Tools
                 OriginalRoad = data.m_RoadEdge,
                 LotAppearance = BuildingLotAppearance.Capture(EntityManager, entity)
             });
+            return true;
         }
 
         private HashSet<float3> GetOccupiedBuildingPositions()

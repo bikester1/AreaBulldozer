@@ -58,7 +58,7 @@ namespace AreaBulldozer.Tools
             return entity;
         }
 
-        private void RecordCarForUndo(Entity entity)
+        private bool TryRecordCarForUndo(Entity entity, bool record)
         {
             if (!EntityManager.HasComponent<PersonalCar>(entity) ||
                 EntityManager.HasComponent<Bicycle>(entity) ||
@@ -67,7 +67,7 @@ namespace AreaBulldozer.Tools
                 !EntityManager.HasComponent<Transform>(entity) ||
                 EntityManager.HasComponent<Unspawned>(entity))
             {
-                return;
+                return false;
             }
 
             PersonalCar car = EntityManager.GetComponentData<PersonalCar>(entity);
@@ -79,7 +79,7 @@ namespace AreaBulldozer.Tools
             if (!IsCarUndoPrefab(prefab) ||
                 (dummyTraffic ? !currentLane.HasValue : !IsCarUndoHousehold(owner)))
             {
-                return;
+                return false;
             }
 
             Transform transform = EntityManager.GetComponentData<Transform>(entity);
@@ -87,10 +87,15 @@ namespace AreaBulldozer.Tools
             {
                 if (!TryGetVehicleSelectionPosition(entity, out float3 position))
                 {
-                    return;
+                    return false;
                 }
 
                 transform.m_Position = position;
+            }
+
+            if (!record)
+            {
+                return true;
             }
 
             List<TrailerSnapshot> trailers = null;
@@ -133,6 +138,7 @@ namespace AreaBulldozer.Tools
                 Target = target,
                 Trailers = trailers
             });
+            return true;
         }
 
         private bool IsCarUndoPrefab(Entity prefab) =>
