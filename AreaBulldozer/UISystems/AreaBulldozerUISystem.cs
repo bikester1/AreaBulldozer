@@ -229,6 +229,9 @@ namespace AreaBulldozer.UISystems
                 AreaBulldozerUIBindingConstants.DeleteMissingAssets,
                 () => Mod.Settings?.DeleteMissingAssets ?? false);
             AddBooleanValueBinding(
+                AreaBulldozerUIBindingConstants.DeleteSubElements,
+                () => Mod.Settings?.DeleteSubElements ?? false);
+            AddBooleanValueBinding(
                 AreaBulldozerUIBindingConstants.DeleteTrees,
                 () => Mod.Settings?.DeleteTrees ?? true);
             AddUpdateBinding(new GetterValueBinding<int>(
@@ -510,6 +513,9 @@ namespace AreaBulldozer.UISystems
             AddBooleanSettingTrigger(
                 AreaBulldozerUIBindingConstants.SetDeleteMissingAssets,
                 (setting, value) => setting.DeleteMissingAssets = value);
+            AddBooleanSettingTrigger(
+                AreaBulldozerUIBindingConstants.SetDeleteSubElements,
+                (setting, value) => setting.DeleteSubElements = value);
             AddBooleanSettingTrigger(
                 AreaBulldozerUIBindingConstants.SetDeleteTrees,
                 (setting, value) => setting.DeleteTrees = value);

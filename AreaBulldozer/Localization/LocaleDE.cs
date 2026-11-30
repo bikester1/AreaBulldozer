@@ -260,6 +260,8 @@ namespace AreaBulldozer.Localization
                 { "AreaBulldozer.UI.IncreaseSize", "Auswahl vergrößern" },
                 { "AreaBulldozer.UI.RotateLeft", "Gegen den Uhrzeigersinn drehen" },
                 { "AreaBulldozer.UI.RotateRight", "Im Uhrzeigersinn drehen" },
+                { "AreaBulldozer.UI.SubElements", "Sub-Elemente" },
+                { "AreaBulldozer.UI.SubElementsTooltip", "Entfernt Unterobjekte wie Deko, Pflanzen, Zäune und Wege. Bei aktivem Filter erfasst die Pipette gezielt Sub-Elemente." },
                 { "AreaBulldozer.UI.MissingAssets", "Fehlende Assets" },
                 { "AreaBulldozer.UI.MissingAssetsTooltip", "Weiße Platzhalter bestätigter fehlender Fahrzeuge, Pflanzen und Objekte löschen, auch als Unterobjekte. Gebäude und Netzwerke sind nicht enthalten." },
                 { "AreaBulldozer.UI.VegetationTooltip", "Bäume, Büsche und Pflanzen löschen." },

@@ -131,6 +131,11 @@ namespace AreaBulldozer.Tools
         {
             target = GetSelectedCarRoot(entity);
             prefab = null;
+            if (Mod.Settings?.DeleteSubElements == true)
+            {
+                return TryGetSubElementParent(target, out _) && TryGetPrefabBase(target, out prefab);
+            }
+
             if (IsEntityUsable(target, allowOverridden: true) && TryGetPrefabBase(target, out prefab))
             {
                 // Network junctions can have a special composition prefab. Pick
@@ -208,9 +213,13 @@ namespace AreaBulldozer.Tools
             if (setting == null || !IsEntityUsable(target, allowOverridden: true)) return;
             bool previouslyCars = setting.DeleteCars;
 
-            // Follow the same category boundaries as the spatial index. Keep
-            // existing categories and all height/ownership protection settings.
-            if (EntityManager.HasComponent<Game.Objects.Plant>(target))
+            // Enable the matching category for the picked prefab while preserving
+            // the other filters and protection settings.
+            if (setting.DeleteSubElements)
+                return;
+            if (!IsSpawnPointMarker(target) && TryGetSubElementParent(target, out _))
+                setting.DeleteSubElements = true;
+            else if (EntityManager.HasComponent<Game.Objects.Plant>(target))
                 setting.DeleteTrees = true;
             else if (IsBuildingEntity(target))
                 setting.DeleteBuildings = true;
@@ -261,6 +270,11 @@ namespace AreaBulldozer.Tools
                 SetAssetPicker(false);
                 return inputDeps;
             }
+            if (Mod.Settings?.DeleteSubElements == true && !m_SpatialSubElementsEnabled)
+            {
+                EnsureSpatialIndexReady();
+            }
+
             bool held = m_ApplyAction?.ReadValue<float>() >= 0.5f || Mouse.current?.leftButton.isPressed == true;
             if (!held) m_AssetPickerWaitForRelease = false;
             Entity target = Entity.Null;

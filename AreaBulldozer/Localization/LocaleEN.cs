@@ -260,6 +260,8 @@ namespace AreaBulldozer.Localization
                 { "AreaBulldozer.UI.IncreaseSize", "Grow selection" },
                 { "AreaBulldozer.UI.RotateLeft", "Rotate counter-clockwise" },
                 { "AreaBulldozer.UI.RotateRight", "Rotate clockwise" },
+                { "AreaBulldozer.UI.SubElements", "Sub-elements" },
+                { "AreaBulldozer.UI.SubElementsTooltip", "Remove asset children such as props, plants, fences and paths. With this filter on, the eyedropper targets sub-elements." },
                 { "AreaBulldozer.UI.MissingAssets", "Missing assets" },
                 { "AreaBulldozer.UI.MissingAssetsTooltip", "Delete white placeholders of confirmed missing vehicles, plants and objects, including sub-objects. Buildings and networks are excluded." },
                 { "AreaBulldozer.UI.VegetationTooltip", "Delete trees, bushes and plants." },

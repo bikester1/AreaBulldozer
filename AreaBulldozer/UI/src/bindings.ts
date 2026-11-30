@@ -24,6 +24,7 @@ export const BindingKeys = {
     setLauncherPositionY: "setLauncherPositionY",
 
     setDeleteMissingAssets: "setDeleteMissingAssets",
+    setDeleteSubElements: "setDeleteSubElements",
     setDeleteTrees: "setDeleteTrees",
     undoDeletion: "undoDeletion",
     setTreeAgeFilter: "setTreeAgeFilter",
@@ -181,6 +182,12 @@ export const launcherPositionY$ = bindValue<number>(
     mod.id,
     "launcherPositionY",
     8
+);
+
+export const deleteSubElements$ = bindValue<boolean>(
+    mod.id,
+    "deleteSubElements",
+    false
 );
 
 export const deleteMissingAssets$ = bindValue<boolean>(mod.id, "deleteMissingAssets", false);

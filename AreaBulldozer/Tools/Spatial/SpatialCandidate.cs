@@ -16,7 +16,8 @@ namespace AreaBulldozer.Tools
         SurfaceArea,
         StaticObject,
         SpawnLocation,
-        AssetLane
+        AssetLane,
+        SubElement
     }
 
     internal readonly struct SpatialCandidate
@@ -111,6 +112,9 @@ namespace AreaBulldozer.Tools
 
         public bool IsSpawnLocation =>
             Kind == SpatialCandidateKind.SpawnLocation;
+
+        public bool IsSubElement =>
+            Kind == SpatialCandidateKind.SubElement;
 
         public bool IsAssetLane =>
             Kind == SpatialCandidateKind.AssetLane;

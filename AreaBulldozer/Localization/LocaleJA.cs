@@ -260,6 +260,8 @@ namespace AreaBulldozer.Localization
                 { "AreaBulldozer.UI.IncreaseSize", "成長選択" },
                 { "AreaBulldozer.UI.RotateLeft", "逆時計方向を回す" },
                 { "AreaBulldozer.UI.RotateRight", "時計方向を回す" },
+                { "AreaBulldozer.UI.SubElements", "サブ要素" },
+                { "AreaBulldozer.UI.SubElementsTooltip", "装飾、植物、フェンス、通路など、アセットに属する要素を削除します。このフィルターを有効にすると、スポイトでサブ要素を選択できます。" },
                 { "AreaBulldozer.UI.MissingAssets", "欠損資産" },
                 { "AreaBulldozer.UI.MissingAssetsTooltip", "確認された失踪車両,工場,オブジェクトを含むサブオブジェクトの白色の場所保持者を削除する.建物やネットワークは除外されます." },
                 { "AreaBulldozer.UI.VegetationTooltip", "樹木や灌木や植物を消す" },

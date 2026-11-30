@@ -31,6 +31,7 @@ import {
     deleteStreetLights$,
     deleteSurfaces$,
     deleteMissingAssets$,
+    deleteSubElements$,
     deleteTrees$,
     treeAgeFilter$,
     protectAssetVegetation$,
@@ -88,6 +89,7 @@ const UNDO_PREVIEW_KIND_LABELS = [
     ["StaticObjectsShort", "Props / Marker"],
     ["SpawnLocations", "Spawnpunkte"],
     ["AssetLanes", "Asset Lanes"],
+    ["SubElements", "Sub-Elemente"],
 ] as const;
 
 const freeAreaPolygon$ = bindValue<boolean>(
@@ -210,15 +212,21 @@ export function CompactToolSection({
     title,
     children,
     compact,
+    titleClassName,
 }: {
     title: string;
     children: JSX.Element | JSX.Element[];
     compact?: boolean;
+    titleClassName?: string;
 }) {
     const Section = VanillaComponentResolver.instance.Section;
     const panel = React.useContext(ToolPanelContext);
-    const sectionTitle = (compact ?? panel.compact)
-        ? <span className={styles.sectionTitle}>{title}</span>
+    const titleClasses = [
+        (compact ?? panel.compact) ? styles.sectionTitle : "",
+        titleClassName,
+    ].filter(Boolean).join(" ");
+    const sectionTitle = titleClasses
+        ? <span className={titleClasses}>{title}</span>
         : title;
 
     return (
@@ -382,6 +390,11 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
         const deleteMissingAssets = useSafeValue(
             "deleteMissingAssets$",
             deleteMissingAssets$,
+            false
+        );
+        const deleteSubElements = useSafeValue(
+            "deleteSubElements$",
+            deleteSubElements$,
             false
         );
 
@@ -551,6 +564,35 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
                 .map(([key, fallback]) => text(key, fallback))
                 .join(" · ");
 
+        let selectionPreview = "";
+        if (undoPreviewTotal > 0) {
+            selectionPreview = undoPreviewWithoutUndo > 0
+                ? text("UndoPreview", "{total} ausgewählt · {withoutUndo} ohne Undo")
+                    .replace("{total}", String(undoPreviewTotal))
+                    .replace("{withoutUndo}", String(undoPreviewWithoutUndo))
+                : text("UndoPreviewSelection", "{total} ausgewählt")
+                    .replace("{total}", String(undoPreviewTotal));
+        }
+
+        let undoResult = "";
+        if (lastUndoRestored > 0 || lastUndoSkipped > 0) {
+            undoResult = lastUndoSkipped > 0
+                ? text("UndoResult", "Undo: {restored} wiederhergestellt · {skipped} übersprungen")
+                    .replace("{restored}", String(lastUndoRestored))
+                    .replace("{skipped}", String(lastUndoSkipped))
+                : text("UndoResultRestored", "Undo: {restored} wiederhergestellt")
+                    .replace("{restored}", String(lastUndoRestored));
+        }
+
+        const deletionStatus = lastDeletionWithoutUndo > 0
+            ? text("DeletedWithoutUndo", "Ohne Undo gelöscht: {count}")
+                .replace("{count}", String(lastDeletionWithoutUndo))
+            : "";
+        const selectionStatus = deletionStatus || selectionPreview;
+        const selectionDetails = [deletionStatus ? selectionPreview : "", unsupportedKinds]
+            .filter(Boolean)
+            .join(" · ");
+
         const treeAgeLabels = [
             text("TreeAgeAll", "Alle Pflanzen"),
             text("TreeAgeSapling", "Setzlinge"),
@@ -711,7 +753,7 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
                     </div>
                 )}
 
-                <CompactToolSection title={text("Selection", "Auswahl")}>
+                <CompactToolSection title={text("Selection", "Auswahl")} titleClassName={styles.selectionTitle}>
                     <div
                         className={styles.selectionControls}
                         style={{ width: `${MAIN_FILTER_COLUMNS * (iconButtonSize(compact, scale) + 4)}rem` }}
@@ -790,33 +832,34 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
                                 />
                             </div>
                         </div>
-                        {undoPreviewTotal > 0 && (
-                            <div className={undoPreviewWithoutUndo > 0 ? styles.undoWarning : styles.undoStatus}>
-                                {undoPreviewWithoutUndo > 0
-                                    ? text("UndoPreview", "{total} ausgewählt · {withoutUndo} ohne Undo")
-                                        .replace("{total}", String(undoPreviewTotal))
-                                        .replace("{withoutUndo}", String(undoPreviewWithoutUndo))
-                                    : text("UndoPreviewSelection", "{total} ausgewählt")
-                                        .replace("{total}", String(undoPreviewTotal))}
-                                {unsupportedKinds && <div>{unsupportedKinds}</div>}
+                        <div className={styles.selectionStatusRow}>
+                            <div className={styles.undoStatusColumn}>
+                                {undoResult && (
+                                    <AreaBulldozerTooltip title={undoResult}>
+                                        <span
+                                            className={lastUndoSkipped > 0 ? styles.undoWarning : styles.undoStatus}
+                                            tabIndex={0}
+                                        >
+                                            {undoResult}
+                                        </span>
+                                    </AreaBulldozerTooltip>
+                                )}
                             </div>
-                        )}
-                        {(lastUndoRestored > 0 || lastUndoSkipped > 0) && (
-                            <div className={lastUndoSkipped > 0 ? styles.undoWarning : styles.undoStatus}>
-                                {lastUndoSkipped > 0
-                                    ? text("UndoResult", "Undo: {restored} wiederhergestellt · {skipped} übersprungen")
-                                        .replace("{restored}", String(lastUndoRestored))
-                                        .replace("{skipped}", String(lastUndoSkipped))
-                                    : text("UndoResultRestored", "Undo: {restored} wiederhergestellt")
-                                        .replace("{restored}", String(lastUndoRestored))}
+                            <div className={styles.selectionStatusColumn}>
+                                {selectionStatus && (
+                                    <AreaBulldozerTooltip title={selectionStatus} description={selectionDetails}>
+                                        <span
+                                            className={undoPreviewWithoutUndo > 0 || lastDeletionWithoutUndo > 0
+                                                ? styles.undoWarning
+                                                : styles.undoStatus}
+                                            tabIndex={0}
+                                        >
+                                            {selectionStatus}
+                                        </span>
+                                    </AreaBulldozerTooltip>
+                                )}
                             </div>
-                        )}
-                        {lastDeletionWithoutUndo > 0 && (
-                            <div className={styles.undoWarning}>
-                                {text("DeletedWithoutUndo", "Ohne Undo gelöscht: {count}")
-                                    .replace("{count}", String(lastDeletionWithoutUndo))}
-                            </div>
-                        )}
+                        </div>
                     </div>
                 </CompactToolSection>
 
@@ -1012,6 +1055,16 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
                         tooltipTitle={text("MissingAssets", "Fehlende Assets")}
                         tooltipText={text("MissingAssetsTooltip", "Weiße Platzhalter bestätigter fehlender Fahrzeuge, Pflanzen und Objekte löschen, auch als Unterobjekte. Gebäude und Netzwerke sind nicht enthalten.")}
                         onSelect={() => toggle(BindingKeys.setDeleteMissingAssets, deleteMissingAssets)}
+                    />
+                    <IconToolButton
+                        icon="subElements"
+                        selected={deleteSubElements}
+                        tooltipTitle={text("SubElements", "Sub-Elemente")}
+                        tooltipText={text(
+                            "SubElementsTooltip",
+                            "Entfernt Unterobjekte wie Deko, Pflanzen, Zäune und Wege. Bei aktivem Filter erfasst die Pipette gezielt Sub-Elemente."
+                        )}
+                        onSelect={() => toggle(BindingKeys.setDeleteSubElements, deleteSubElements)}
                     />
                     <IconToolButton
                         icon="vegetation"

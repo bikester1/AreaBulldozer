@@ -131,7 +131,7 @@ namespace AreaBulldozer.Tools
             }
 
             // These explicit filters target entities that normally have an owner.
-            if (candidate.IsCar || IsMarkerCandidate(in candidate))
+            if (candidate.IsSubElement || candidate.IsCar || IsMarkerCandidate(in candidate))
             {
                 return false;
             }

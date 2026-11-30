@@ -260,6 +260,8 @@ namespace AreaBulldozer.Localization
                 { "AreaBulldozer.UI.IncreaseSize", "Wybór roślin" },
                 { "AreaBulldozer.UI.RotateLeft", "Obrót w kierunku przeciwnego kierunku zegara" },
                 { "AreaBulldozer.UI.RotateRight", "Zwrot w kierunku zegarka" },
+                { "AreaBulldozer.UI.SubElements", "Podelementy" },
+                { "AreaBulldozer.UI.SubElementsTooltip", "Usuwa elementy obiektów, takie jak dekoracje, rośliny, ogrodzenia i ścieżki. Gdy filtr jest aktywny, pipeta wybiera podelementy." },
                 { "AreaBulldozer.UI.MissingAssets", "Brakujące aktywa" },
                 { "AreaBulldozer.UI.MissingAssetsTooltip", "Wyłączenie białych miejsc pojazdów, zakładów i obiektów, w tym podobiektów, które zostały potwierdzone jako zaginione." },
                 { "AreaBulldozer.UI.VegetationTooltip", "Wymazać drzewa, krzewy i rośliny." },

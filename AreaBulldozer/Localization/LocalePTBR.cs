@@ -260,6 +260,8 @@ namespace AreaBulldozer.Localization
                 { "AreaBulldozer.UI.IncreaseSize", "Seleção de crescimento" },
                 { "AreaBulldozer.UI.RotateLeft", "Rotar em sentido contrário ao relógio" },
                 { "AreaBulldozer.UI.RotateRight", "Rotar em sentido horário" },
+                { "AreaBulldozer.UI.SubElements", "Subelementos" },
+                { "AreaBulldozer.UI.SubElementsTooltip", "Remove elementos vinculados a um recurso, como decorações, plantas, cercas e caminhos. Com este filtro ativo, o conta-gotas seleciona subelementos." },
                 { "AreaBulldozer.UI.MissingAssets", "Ativos desaparecidos" },
                 { "AreaBulldozer.UI.MissingAssetsTooltip", "Eliminar os marcadores brancos de veículos, plantas e objetos desaparecidos confirmados, incluindo os sub-objetos." },
                 { "AreaBulldozer.UI.VegetationTooltip", "Eliminar árvores, arbustos e plantas." },

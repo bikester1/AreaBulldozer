@@ -88,7 +88,7 @@ namespace AreaBulldozer.Tools
 
         private bool IsSelectionCandidateUsable(in SpatialCandidate candidate, in FilterSnapshot filters) =>
             IsEntityUsable(candidate.Entity, allowOverridden:
-                candidate.IsMissingAsset || candidate.IsAssetLane ||
+                candidate.IsMissingAsset || candidate.IsAssetLane || candidate.IsSubElement ||
                 (candidate.IsVegetation && filters.IncludeOverriddenVegetation) ||
                 (candidate.IsSpawnLocation && IsPedestrianAccessLocation(candidate.Entity)));
 

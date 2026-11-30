@@ -319,6 +319,13 @@ namespace AreaBulldozer.Tools
                         continue;
                     }
                 }
+                else if (candidate.IsSubElement)
+                {
+                    if (!filters.DeleteSubElements)
+                    {
+                        continue;
+                    }
+                }
                 else if (!filters.DeleteTrees)
                 {
                     continue;
@@ -363,6 +370,11 @@ namespace AreaBulldozer.Tools
                         out Entity owningBuilding) &&
                     selectedBuildings.Contains(
                         owningBuilding))
+                {
+                    continue;
+                }
+
+                if (candidate.IsSubElement && !CanSelectSubElement(entity, selectedBuildings))
                 {
                     continue;
                 }

@@ -34,6 +34,7 @@ namespace AreaBulldozer.UISystems
         public const string LauncherPositionY = "launcherPositionY";
 
         public const string DeleteMissingAssets = "deleteMissingAssets";
+        public const string DeleteSubElements = "deleteSubElements";
         public const string DeleteTrees = "deleteTrees";
         public const string DeletionUndoCount = "deletionUndoCount";
         public const string UndoPreviewTotal = "undoPreviewTotal";
@@ -96,6 +97,7 @@ namespace AreaBulldozer.UISystems
         public const string SetLauncherPositionY = "setLauncherPositionY";
 
         public const string SetDeleteMissingAssets = "setDeleteMissingAssets";
+        public const string SetDeleteSubElements = "setDeleteSubElements";
         public const string SetDeleteTrees = "setDeleteTrees";
         public const string SetTreeAgeFilter = "setTreeAgeFilter";
         public const string SetIncludeOverriddenVegetation = "setIncludeOverriddenVegetation";

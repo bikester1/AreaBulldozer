@@ -260,6 +260,8 @@ namespace AreaBulldozer.Localization
                 { "AreaBulldozer.UI.IncreaseSize", "种植选择" },
                 { "AreaBulldozer.UI.RotateLeft", "转向反时针方向" },
                 { "AreaBulldozer.UI.RotateRight", "转向时钟方向" },
+                { "AreaBulldozer.UI.SubElements", "子元素" },
+                { "AreaBulldozer.UI.SubElementsTooltip", "移除资产附带的装饰、植物、围栏和小径等元素。开启此筛选器后，吸管会选取子元素。" },
                 { "AreaBulldozer.UI.MissingAssets", "失踪资产" },
                 { "AreaBulldozer.UI.MissingAssetsTooltip", "删除已确认失踪的车辆,工厂和物体,包括子物体的白色位置.建筑物和网络除外." },
                 { "AreaBulldozer.UI.VegetationTooltip", "删除树木、灌木和植物。" },

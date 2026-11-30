@@ -1,5 +1,6 @@
 using Game;
 using Game.Common;
+using Game.Net;
 using Game.Objects;
 using Game.Prefabs;
 using Game.Rendering;
@@ -328,6 +329,8 @@ namespace AreaBulldozer.Tools
                         ComponentType.ReadOnly<Temp>()
                     }
                 });
+
+            InitializeSubElementQuery();
 
             m_SubObjectOwnerQuery = GetEntityQuery(
                 new EntityQueryDesc
@@ -844,6 +847,12 @@ namespace AreaBulldozer.Tools
                 m_ToolRaycastSystem.netLayerMask = Game.Net.Layer.All;
                 m_ToolRaycastSystem.areaTypeMask = Game.Areas.AreaTypeMask.Surfaces | Game.Areas.AreaTypeMask.Spaces;
                 m_ToolRaycastSystem.raycastFlags |= RaycastFlags.SubElements | RaycastFlags.Decals | RaycastFlags.Markers;
+                if (Mod.Settings?.DeleteSubElements == true)
+                {
+                    m_ToolRaycastSystem.typeMask = TypeMask.StaticObjects | TypeMask.Net | TypeMask.Lanes;
+                    m_ToolRaycastSystem.utilityTypeMask |= UtilityTypes.Fence;
+                    m_ToolRaycastSystem.raycastFlags |= RaycastFlags.NoMainElements;
+                }
                 m_ToolRaycastSystem.collisionMask = UndergroundView ? CollisionMask.Underground :
                     CollisionMask.OnGround | CollisionMask.Overground;
                 return;

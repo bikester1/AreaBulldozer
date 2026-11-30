@@ -1,6 +1,7 @@
 using AreaBulldozer.Diagnostics;
 using Game.Common;
 using Game.Net;
+using Game.Objects;
 using System.Collections.Generic;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -217,6 +218,13 @@ namespace AreaBulldozer.Tools
                         continue;
                     }
                 }
+                else if (candidate.IsSubElement)
+                {
+                    if (!filters.DeleteSubElements)
+                    {
+                        continue;
+                    }
+                }
                 else if (!filters.DeleteTrees)
                 {
                     continue;
@@ -264,6 +272,11 @@ namespace AreaBulldozer.Tools
                         out Entity owningBuilding) &&
                     selectedBuildings.Contains(
                         owningBuilding))
+                {
+                    continue;
+                }
+
+                if (candidate.IsSubElement && !CanSelectSubElement(entity, selectedBuildings))
                 {
                     continue;
                 }
@@ -377,6 +390,23 @@ namespace AreaBulldozer.Tools
                     else
                     {
                         selectedAssetLanes.Add(entity);
+                    }
+                }
+                else if (candidate.IsSubElement && !EntityManager.HasComponent<Plant>(entity))
+                {
+                    if (EntityManager.HasComponent<Edge>(entity))
+                    {
+                        networkEdgesToDelete.Add(entity);
+                        markerNetworkCount++;
+                    }
+                    else if (EntityManager.HasComponent<Lane>(entity))
+                    {
+                        selectedAssetLanes.Add(entity);
+                        markerNetworkCount++;
+                    }
+                    else
+                    {
+                        staticObjectCount++;
                     }
                 }
                 else

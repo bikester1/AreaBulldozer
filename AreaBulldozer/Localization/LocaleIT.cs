@@ -226,6 +226,8 @@ namespace AreaBulldozer.Localization
                 { "AreaBulldozer.UI.IncreaseSize", "Ingrandisci selezione" },
                 { "AreaBulldozer.UI.RotateLeft", "Ruota in senso antiorario" },
                 { "AreaBulldozer.UI.RotateRight", "Ruota in senso orario" },
+                { "AreaBulldozer.UI.SubElements", "Sottoelementi" },
+                { "AreaBulldozer.UI.SubElementsTooltip", "Rimuove gli elementi collegati a un asset, come decorazioni, piante, recinzioni e percorsi. Con il filtro attivo, il contagocce seleziona i sottoelementi." },
                 { "AreaBulldozer.UI.MissingAssets", "Asset mancanti" },
                 { "AreaBulldozer.UI.MissingAssetsTooltip", "Elimina i segnaposto bianchi di veicoli, piante e oggetti confermati mancanti, inclusi i sotto-oggetti. Edifici e reti esclusi." },
                 { "AreaBulldozer.UI.VegetationTooltip", "Elimina alberi, cespugli e piante." },

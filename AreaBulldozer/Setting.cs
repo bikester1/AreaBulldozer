@@ -109,6 +109,9 @@ namespace AreaBulldozer
         public bool DeleteMissingAssets { get; set; }
 
         [SettingsUIHidden]
+        public bool DeleteSubElements { get; set; }
+
+        [SettingsUIHidden]
         public bool IncludeOverriddenVegetation { get; set; }
 
         [SettingsUIHidden]
@@ -362,6 +365,7 @@ namespace AreaBulldozer
             DeleteTrees = true;
             TreeAgeFilter = AreaBulldozerTreeAgeFilter.All;
             DeleteMissingAssets = false;
+            DeleteSubElements = false;
             IncludeOverriddenVegetation = false;
             DeleteBuildings = false;
             DeleteCars = false;

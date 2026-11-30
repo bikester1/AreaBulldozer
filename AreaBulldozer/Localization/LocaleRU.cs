@@ -260,6 +260,8 @@ namespace AreaBulldozer.Localization
                 { "AreaBulldozer.UI.IncreaseSize", "Увеличить область" },
                 { "AreaBulldozer.UI.RotateLeft", "Поворачивать в обратном направлении" },
                 { "AreaBulldozer.UI.RotateRight", "Поворачивайте в направлении часа" },
+                { "AreaBulldozer.UI.SubElements", "Подэлементы" },
+                { "AreaBulldozer.UI.SubElementsTooltip", "Удаляет части объектов, например декорации, растения, ограды и дорожки. Когда фильтр включён, пипетка выбирает подэлементы." },
                 { "AreaBulldozer.UI.MissingAssets", "Отсутствующие объекты" },
                 { "AreaBulldozer.UI.MissingAssetsTooltip", "Удалить белые помещения подтвержденных отсутствий транспортных средств, растений и объектов, включая подобъекты." },
                 { "AreaBulldozer.UI.VegetationTooltip", "Удалить деревья, кустарники и растения." },

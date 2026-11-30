@@ -514,6 +514,7 @@ namespace AreaBulldozer.Tools
             return
                 QueryHasOrderChange(m_NetEdgeQuery, version) ||
                 QueryHasOrderChange(m_SurfaceAreaQuery, version) ||
+                (m_SpatialSubElementsEnabled && QueryHasOrderChange(m_OwnedSubElementQuery, version)) ||
                 ((m_SpatialAssetVegetationIndexed || m_SpatialLinkedPropsIndexed) &&
                     QueryHasOrderChange(m_SubObjectOwnerQuery, version)) ||
                 (m_SpatialAssetLanesEnabled &&

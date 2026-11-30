@@ -226,6 +226,8 @@ namespace AreaBulldozer.Localization
                 { "AreaBulldozer.UI.IncreaseSize", "Agrandir la sélection" },
                 { "AreaBulldozer.UI.RotateLeft", "Tourner dans le sens antihoraire" },
                 { "AreaBulldozer.UI.RotateRight", "Tourner dans le sens horaire" },
+                { "AreaBulldozer.UI.SubElements", "Sous-éléments" },
+                { "AreaBulldozer.UI.SubElementsTooltip", "Supprime les éléments rattachés à un asset, comme les décorations, les plantes, les clôtures et les chemins. Avec ce filtre actif, la pipette cible les sous-éléments." },
                 { "AreaBulldozer.UI.MissingAssets", "Assets manquants" },
                 { "AreaBulldozer.UI.MissingAssetsTooltip", "Supprime les espaces réservés blancs des véhicules, plantes et objets confirmés manquants, y compris les sous-objets. Bâtiments et réseaux exclus." },
                 { "AreaBulldozer.UI.VegetationTooltip", "Supprime les arbres, buissons et plantes." },

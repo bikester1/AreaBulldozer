@@ -16,6 +16,7 @@ export type AreaBulldozerIconType =
     | "straight"
     | "curve"
     | "missingAsset"
+    | "subElements"
     | "undo"
     | "vegetation"
     | "protectVegetation"
@@ -79,6 +80,16 @@ export function AreaBulldozerIcon({ type }: { type: AreaBulldozerIconType }) {
                 <svg {...common}>
                     <path d="M16 3l11 4v8c0 6-4 11-11 14-7-3-11-8-11-14V7l11-4Z" />
                     <path d="M16 9l-5 9h10l-5-9Z M16 18v5" />
+                </svg>
+            );
+
+        case "subElements":
+            return (
+                <svg {...common}>
+                    <rect x="10" y="4" width="12" height="7" rx="1" />
+                    <path d="M16 11v5M7 21v-5h18v5" />
+                    <rect x="3" y="21" width="8" height="7" rx="1" />
+                    <rect x="21" y="21" width="8" height="7" rx="1" />
                 </svg>
             );
 

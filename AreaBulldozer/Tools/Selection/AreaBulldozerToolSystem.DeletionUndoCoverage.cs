@@ -1,5 +1,6 @@
 using Game.Common;
 using Game.Net;
+using Game.Objects;
 using System.Collections.Generic;
 using Unity.Entities;
 
@@ -41,6 +42,17 @@ namespace AreaBulldozer.Tools
                     return TryRecordDecorationForUndo(entity, record, pointMarker: true);
                 case SpatialCandidateKind.Vegetation:
                     return TryRecordVegetationForUndo(entity, record);
+                case SpatialCandidateKind.SubElement:
+                    if (EntityManager.HasComponent<Plant>(entity))
+                    {
+                        return TryRecordVegetationForUndo(entity, record);
+                    }
+
+                    bool pointMarker = IsSpawnPointMarker(entity) ||
+                        (IsActivityLocationTarget(entity) && TryGetPointMarkerPrefab(entity, out _));
+                    return !candidate.IsSegment && !IsBuildingEntity(entity) &&
+                        (pointMarker || IsStaticObjectEntity(entity)) &&
+                        TryRecordDecorationForUndo(entity, record, pointMarker);
                 default:
                     return false;
             }
@@ -70,10 +82,11 @@ namespace AreaBulldozer.Tools
             foreach (KeyValuePair<Entity, SpatialCandidate> target in m_PreviewUndoTargets)
             {
                 // A selected edge already removes its owned lanes.
-                if (target.Value.IsAssetLane && TryGetOwnedAssetLaneEdge(target.Key, out Entity edge) &&
+                if ((target.Value.IsAssetLane || (target.Value.IsSubElement && target.Value.IsSegment)) &&
+                    TryGetOwnedAssetLaneEdge(target.Key, out Entity edge) &&
                     m_PreviewUndoTargets.TryGetValue(edge, out SpatialCandidate owner) &&
                     (owner.IsRoad || owner.IsPedestrianPath || owner.IsRailway ||
-                     (owner.IsAssetLane && EntityManager.HasComponent<Edge>(edge))))
+                     ((owner.IsAssetLane || owner.IsSubElement) && EntityManager.HasComponent<Edge>(edge))))
                 {
                     continue;
                 }

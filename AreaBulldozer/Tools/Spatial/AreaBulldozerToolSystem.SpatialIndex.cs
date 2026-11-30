@@ -118,6 +118,7 @@ namespace AreaBulldozer.Tools
             ClearSpatialIndex();
             ClearPrefabTraitsCache();
             m_SpatialMissingAssetsEnabled = Mod.Settings?.DeleteMissingAssets ?? false;
+            m_SpatialSubElementsEnabled = Mod.Settings?.DeleteSubElements ?? false;
             m_SpatialAssetLanesEnabled = NeedsAssetLaneIndex;
             m_SpatialAssetVegetationIndexed = NeedsAssetVegetationIndex;
             m_SpatialLinkedPropsIndexed = NeedsLinkedPropIndex;
@@ -234,13 +235,14 @@ namespace AreaBulldozer.Tools
         }
 
         private bool m_SpatialMissingAssetsEnabled;
+        private bool m_SpatialSubElementsEnabled;
 
         // Undo must identify asset vegetation even with the protection toggle off.
         private bool NeedsAssetVegetationIndex =>
             Mod.Settings?.DeleteTrees ?? false;
 
         private bool NeedsLinkedPropIndex =>
-            Mod.Settings?.DeleteStaticObjects ?? false;
+            Mod.Settings is Setting setting && (setting.DeleteStaticObjects || setting.DeleteSubElements);
 
         private bool NeedsAssetLaneIndex =>
             Mod.Settings is Setting setting && setting.DeleteStaticObjects && setting.DeleteMarkerNetworks;
@@ -249,6 +251,7 @@ namespace AreaBulldozer.Tools
         {
             if (!m_SpatialIndexReady ||
                 m_SpatialMissingAssetsEnabled != (Mod.Settings?.DeleteMissingAssets ?? false) ||
+                m_SpatialSubElementsEnabled != (Mod.Settings?.DeleteSubElements ?? false) ||
                 m_SpatialAssetLanesEnabled != NeedsAssetLaneIndex ||
                 m_SpatialAssetVegetationIndexed != NeedsAssetVegetationIndex ||
                 m_SpatialLinkedPropsIndexed != NeedsLinkedPropIndex)
@@ -288,6 +291,11 @@ namespace AreaBulldozer.Tools
             if (m_SpatialAssetLanesEnabled)
             {
                 AddAssetLanesToSpatialIndex();
+            }
+
+            if (m_SpatialSubElementsEnabled)
+            {
+                AddSubElementsToSpatialIndex();
             }
 
             m_SpatialMainIndexVersion = EntityManager.GlobalSystemVersion;
@@ -458,7 +466,8 @@ namespace AreaBulldozer.Tools
                         continue;
                     }
 
-                    if (m_SpatialAssetVegetationIndexed && EntityManager.HasComponent<Plant>(child))
+                    if ((m_SpatialAssetVegetationIndexed || m_SpatialSubElementsEnabled) &&
+                        EntityManager.HasComponent<Plant>(child))
                     {
                         m_SpatialAssetVegetation[child] =
                             m_SpatialAssetVegetation.TryGetValue(child, out Entity indexedParent) &&

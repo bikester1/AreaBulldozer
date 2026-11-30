@@ -10,6 +10,7 @@ namespace AreaBulldozer.Tools
 
         private const int HeightShift = 22;
         private const int TreeAgeShift = 24;
+        private const int SubElements = 1 << 27;
 
         // Keep the order stable: each entry is one bit in the saved profile format.
         private static readonly (Func<Setting, bool> Read, Action<Setting, bool> Write)[] Flags =
@@ -78,6 +79,11 @@ namespace AreaBulldozer.Tools
             int filters = ((int)setting.HeightFilter << HeightShift) |
                 ((int)setting.TreeAgeFilter << TreeAgeShift);
 
+            if (setting.DeleteSubElements)
+            {
+                filters |= SubElements;
+            }
+
             for (int index = 0; index < Flags.Length; index++)
             {
                 if (Flags[index].Read(setting))
@@ -97,6 +103,7 @@ namespace AreaBulldozer.Tools
                 setting.AssetFilterEnabled = true;
                 setting.AssetFilterPrefabs = "";
             }
+            setting.DeleteSubElements = (Filters & SubElements) != 0;
             setting.HeightFilter = (AreaBulldozerHeightFilter)((Filters >> HeightShift) & 3);
             setting.TreeAgeFilter = (AreaBulldozerTreeAgeFilter)((Filters >> TreeAgeShift) & 7);
 
@@ -136,7 +143,7 @@ namespace AreaBulldozer.Tools
                     !Guid.TryParseExact(columns[0], "N", out _) ||
                     !IsValidName(columns[1]) ||
                     !int.TryParse(columns[2], NumberStyles.None, CultureInfo.InvariantCulture, out int filters) ||
-                    filters >= 1 << (TreeAgeShift + 3) ||
+                    filters >= (SubElements << 1) ||
                     ((filters >> HeightShift) & 3) > (int)AreaBulldozerHeightFilter.BelowGround ||
                     ((filters >> TreeAgeShift) & 7) > (int)AreaBulldozerTreeAgeFilter.Dead ||
                     ids.Contains(columns[0]) || names.Contains(columns[1]))

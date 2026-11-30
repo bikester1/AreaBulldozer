@@ -260,6 +260,8 @@ namespace AreaBulldozer.Localization
                 { "AreaBulldozer.UI.IncreaseSize", "성장 선택" },
                 { "AreaBulldozer.UI.RotateLeft", "시계 방향으로 회전" },
                 { "AreaBulldozer.UI.RotateRight", "시계 방향으로 회전" },
+                { "AreaBulldozer.UI.SubElements", "하위 요소" },
+                { "AreaBulldozer.UI.SubElementsTooltip", "장식, 식물, 울타리, 경로 등 에셋에 속한 요소를 제거합니다. 이 필터를 켜면 스포이트로 하위 요소를 선택할 수 있습니다." },
                 { "AreaBulldozer.UI.MissingAssets", "실종된 자산" },
                 { "AreaBulldozer.UI.MissingAssetsTooltip", "누락된 차량, 식물 및 개체의 흰색 홀더를 삭제합니다. 건물 및 네트워크는 제외됩니다." },
                 { "AreaBulldozer.UI.VegetationTooltip", "나무, 덤불, 식물을 삭제하십시오." },

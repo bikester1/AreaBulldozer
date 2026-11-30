@@ -17,6 +17,7 @@ namespace AreaBulldozer.Tools
         public readonly AreaBulldozerTreeAgeFilter TreeAgeFilter;
         public readonly bool ProtectAssetVegetation;
         public readonly bool DeleteMissingAssets;
+        public readonly bool DeleteSubElements;
         public readonly bool IncludeOverriddenVegetation;
         public readonly bool DeleteBuildings;
         public readonly bool DeleteCars;
@@ -52,6 +53,7 @@ namespace AreaBulldozer.Tools
                 settings.DeleteTrees;
             TreeAgeFilter = DeleteTrees ? settings.TreeAgeFilter : AreaBulldozerTreeAgeFilter.All;
             DeleteMissingAssets = settings.DeleteMissingAssets;
+            DeleteSubElements = settings.DeleteSubElements;
             ProtectAssetVegetation = settings.ProtectAssetVegetation;
 
             IncludeOverriddenVegetation =
@@ -119,6 +121,7 @@ namespace AreaBulldozer.Tools
 
         public bool HasAnyPrimaryFilter =>
             DeleteMissingAssets ||
+            DeleteSubElements ||
             DeleteTrees ||
             DeleteBuildings ||
             DeleteCars ||
@@ -136,6 +139,7 @@ namespace AreaBulldozer.Tools
                 string.Equals(AssetFilterPrefabs, other.AssetFilterPrefabs, StringComparison.Ordinal) &&
                 HeightFilter == other.HeightFilter &&
                 DeleteMissingAssets == other.DeleteMissingAssets &&
+                DeleteSubElements == other.DeleteSubElements &&
                 DeleteTrees == other.DeleteTrees &&
                 TreeAgeFilter == other.TreeAgeFilter &&
                 ProtectAssetVegetation == other.ProtectAssetVegetation &&
@@ -172,6 +176,7 @@ namespace AreaBulldozer.Tools
         {
             int hash = ((int)HeightFilter & 3) << 19;
             hash |= DeleteMissingAssets ? 1 << 18 : 0;
+            hash |= DeleteSubElements ? 1 << 27 : 0;
 
             hash |= DeleteTrees ? 1 << 0 : 0;
             hash |= ProtectAssetVegetation ? 1 << 21 : 0;
