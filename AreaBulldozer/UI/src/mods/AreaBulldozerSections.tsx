@@ -1049,150 +1049,150 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
 
                 <CompactToolSection title={text("MainFilters", "Filter")}>
                     <div className={styles.filterButtons}>
-                    <IconToolButton
-                        icon="missingAsset"
-                        selected={deleteMissingAssets}
-                        tooltipTitle={text("MissingAssets", "Fehlende Assets")}
-                        tooltipText={text("MissingAssetsTooltip", "Weiße Platzhalter bestätigter fehlender Fahrzeuge, Pflanzen und Objekte löschen, auch als Unterobjekte. Gebäude und Netzwerke sind nicht enthalten.")}
-                        onSelect={() => toggle(BindingKeys.setDeleteMissingAssets, deleteMissingAssets)}
-                    />
-                    <IconToolButton
-                        icon="subElements"
-                        selected={deleteSubElements}
-                        tooltipTitle={text("SubElements", "Sub-Elemente")}
-                        tooltipText={text(
-                            "SubElementsTooltip",
-                            "Entfernt Unterobjekte wie Deko, Pflanzen, Zäune und Wege. Bei aktivem Filter erfasst die Pipette gezielt Sub-Elemente."
-                        )}
-                        onSelect={() => toggle(BindingKeys.setDeleteSubElements, deleteSubElements)}
-                    />
-                    <IconToolButton
-                        icon="vegetation"
-                        selected={deleteTrees}
-                        tooltipTitle={text("VegetationShort", "Vegetation")}
-                        tooltipText={text(
-                            "VegetationTooltip",
-                            "Bäume, Büsche und Pflanzen löschen."
-                        )}
-                        onSelect={() =>
-                            toggle(
-                                BindingKeys.setDeleteTrees,
-                                deleteTrees
-                            )
-                        }
-                    />
+                        <IconToolButton
+                            icon="missingAsset"
+                            selected={deleteMissingAssets}
+                            tooltipTitle={text("MissingAssets", "Fehlende Assets")}
+                            tooltipText={text("MissingAssetsTooltip", "Weiße Platzhalter bestätigter fehlender Fahrzeuge, Pflanzen und Objekte löschen, auch als Unterobjekte. Gebäude und Netzwerke sind nicht enthalten.")}
+                            onSelect={() => toggle(BindingKeys.setDeleteMissingAssets, deleteMissingAssets)}
+                        />
+                        <IconToolButton
+                            icon="subElements"
+                            selected={deleteSubElements}
+                            tooltipTitle={text("SubElements", "Sub-Elemente")}
+                            tooltipText={text(
+                                "SubElementsTooltip",
+                                "Entfernt Unterobjekte wie Deko, Pflanzen, Zäune und Wege. Bei aktivem Filter erfasst die Pipette gezielt Sub-Elemente."
+                            )}
+                            onSelect={() => toggle(BindingKeys.setDeleteSubElements, deleteSubElements)}
+                        />
+                        <IconToolButton
+                            icon="vegetation"
+                            selected={deleteTrees}
+                            tooltipTitle={text("VegetationShort", "Vegetation")}
+                            tooltipText={text(
+                                "VegetationTooltip",
+                                "Bäume, Büsche und Pflanzen löschen."
+                            )}
+                            onSelect={() =>
+                                toggle(
+                                    BindingKeys.setDeleteTrees,
+                                    deleteTrees
+                                )
+                            }
+                        />
 
-                    <IconToolButton
-                        icon="building"
-                        selected={deleteBuildings}
-                        tooltipTitle={text("Buildings", "Gebäude")}
-                        tooltipText={text(
-                            "BuildingsTooltip",
-                            "Gebäude im Bereich löschen."
-                        )}
-                        onSelect={() =>
-                            toggle(
-                                BindingKeys.setDeleteBuildings,
-                                deleteBuildings
-                            )
-                        }
-                    />
+                        <IconToolButton
+                            icon="building"
+                            selected={deleteBuildings}
+                            tooltipTitle={text("Buildings", "Gebäude")}
+                            tooltipText={text(
+                                "BuildingsTooltip",
+                                "Gebäude im Bereich löschen."
+                            )}
+                            onSelect={() =>
+                                toggle(
+                                    BindingKeys.setDeleteBuildings,
+                                    deleteBuildings
+                                )
+                            }
+                        />
 
-                    <IconToolButton
-                        icon="car"
-                        selected={deleteCars}
-                        tooltipTitle={text("Cars", "Autos")}
-                        tooltipText={text("CarsTooltip", "Fahrende und geparkte Straßenfahrzeuge löschen. Die Simulation pausiert bei Aktivierung automatisch.")}
-                        onSelect={() => toggle(BindingKeys.setDeleteCars, deleteCars)}
-                    />
+                        <IconToolButton
+                            icon="car"
+                            selected={deleteCars}
+                            tooltipTitle={text("Cars", "Autos")}
+                            tooltipText={text("CarsTooltip", "Fahrende und geparkte Straßenfahrzeuge löschen. Die Simulation pausiert bei Aktivierung automatisch.")}
+                            onSelect={() => toggle(BindingKeys.setDeleteCars, deleteCars)}
+                        />
 
-                    <IconToolButton
-                        icon="road"
-                        selected={deleteRoads}
-                        tooltipTitle={text("Roads", "Straßen")}
-                        tooltipText={text(
-                            "RoadsTooltip",
-                            "Straßen im Bereich löschen."
-                        )}
-                        onSelect={() =>
-                            toggle(
-                                BindingKeys.setDeleteRoads,
-                                deleteRoads
-                            )
-                        }
-                    />
+                        <IconToolButton
+                            icon="road"
+                            selected={deleteRoads}
+                            tooltipTitle={text("Roads", "Straßen")}
+                            tooltipText={text(
+                                "RoadsTooltip",
+                                "Straßen im Bereich löschen."
+                            )}
+                            onSelect={() =>
+                                toggle(
+                                    BindingKeys.setDeleteRoads,
+                                    deleteRoads
+                                )
+                            }
+                        />
 
-                    <IconToolButton
-                        icon="path"
-                        selected={deletePaths}
-                        tooltipTitle={text("Paths", "Fußwege")}
-                        tooltipText={text(
-                            "PathsTooltip",
-                            "Fuß- und Radwege löschen."
-                        )}
-                        onSelect={() =>
-                            toggle(
-                                BindingKeys.setDeletePaths,
-                                deletePaths
-                            )
-                        }
-                    />
+                        <IconToolButton
+                            icon="path"
+                            selected={deletePaths}
+                            tooltipTitle={text("Paths", "Fußwege")}
+                            tooltipText={text(
+                                "PathsTooltip",
+                                "Fuß- und Radwege löschen."
+                            )}
+                            onSelect={() =>
+                                toggle(
+                                    BindingKeys.setDeletePaths,
+                                    deletePaths
+                                )
+                            }
+                        />
 
-                    <IconToolButton
-                        icon="rail"
-                        selected={deleteRailways}
-                        tooltipTitle={text("Railways", "Gleise")}
-                        tooltipText={text(
-                            "RailwaysTooltip",
-                            "Schienenwege löschen."
-                        )}
-                        onSelect={() =>
-                            toggle(
-                                BindingKeys.setDeleteRailways,
-                                deleteRailways
-                            )
-                        }
-                    />
+                        <IconToolButton icon="assetList" selected={assetSelectionRow.visible}
+                            tooltipTitle={text("AssetSelection", "Assetauswahl")}
+                            tooltipText={text("AssetSelectionToggle", "Assetauswahl ein- oder ausblenden. Beim Ausblenden werden Pipette und Assetfilter ausgeschaltet; die Liste bleibt für diese Sitzung erhalten.")}
+                            onSelect={assetSelectionRow.toggle} />
 
-                    <IconToolButton
-                        icon="surface"
-                        selected={deleteSurfaces}
-                        tooltipTitle={text("SurfacesShort", "Flächen")}
-                        tooltipText={text(
-                            "SurfacesTooltip",
-                            "Oberflächen und Bereiche löschen."
-                        )}
-                        onSelect={() =>
-                            toggle(
-                                BindingKeys.setDeleteSurfaces,
-                                deleteSurfaces
-                            )
-                        }
-                    />
+                        <IconToolButton
+                            icon="rail"
+                            selected={deleteRailways}
+                            tooltipTitle={text("Railways", "Gleise")}
+                            tooltipText={text(
+                                "RailwaysTooltip",
+                                "Schienenwege löschen."
+                            )}
+                            onSelect={() =>
+                                toggle(
+                                    BindingKeys.setDeleteRailways,
+                                    deleteRailways
+                                )
+                            }
+                        />
 
-                    <IconToolButton
-                        icon="props"
-                        selected={deleteStaticObjects}
-                        tooltipTitle={text(
-                            "StaticObjectsShort",
-                            "Props / Marker"
-                        )}
-                        tooltipText={text(
-                            "StaticObjectsTooltip",
-                            "Hauptschalter für Props und Marker. Aktiviert die Detailfilter darunter."
-                        )}
-                        onSelect={() =>
-                            toggle(
-                                BindingKeys.setDeleteStaticObjects,
-                                deleteStaticObjects
-                            )
-                        }
-                    />
+                        <IconToolButton
+                            icon="surface"
+                            selected={deleteSurfaces}
+                            tooltipTitle={text("SurfacesShort", "Flächen")}
+                            tooltipText={text(
+                                "SurfacesTooltip",
+                                "Oberflächen und Bereiche löschen."
+                            )}
+                            onSelect={() =>
+                                toggle(
+                                    BindingKeys.setDeleteSurfaces,
+                                    deleteSurfaces
+                                )
+                            }
+                        />
 
-                    <IconToolButton icon="assetList" selected={assetSelectionRow.visible}
-                        tooltipTitle={text("AssetSelection", "Assetauswahl")}
-                        tooltipText={text("AssetSelectionToggle", "Assetauswahl ein- oder ausblenden. Beim Ausblenden werden Pipette und Assetfilter ausgeschaltet; die Liste bleibt für diese Sitzung erhalten.")}
-                        onSelect={assetSelectionRow.toggle} />
+                        <IconToolButton
+                            icon="props"
+                            selected={deleteStaticObjects}
+                            tooltipTitle={text(
+                                "StaticObjectsShort",
+                                "Props / Marker"
+                            )}
+                            tooltipText={text(
+                                "StaticObjectsTooltip",
+                                "Hauptschalter für Props und Marker. Aktiviert die Detailfilter darunter."
+                            )}
+                            onSelect={() =>
+                                toggle(
+                                    BindingKeys.setDeleteStaticObjects,
+                                    deleteStaticObjects
+                                )
+                            }
+                        />
                     </div>
                 </CompactToolSection>
 
@@ -1238,111 +1238,111 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
                 {deleteStaticObjects && (
                     <CompactToolSection title={text("AdvancedFiltersShort", "Props / Marker")}>
                         <div className={styles.filterButtons}>
-                        <IconToolButton
-                            marker
-                            icon="generalProps"
-                            selected={deleteGeneralProps}
-                            tooltipTitle={text("GeneralProps", "Allgemeine Props")}
-                            onSelect={() =>
-                                toggle(
-                                    BindingKeys.setDeleteGeneralProps,
-                                    deleteGeneralProps
-                                )
-                            }
-                        />
+                            <IconToolButton
+                                marker
+                                icon="generalProps"
+                                selected={deleteGeneralProps}
+                                tooltipTitle={text("GeneralProps", "Allgemeine Props")}
+                                onSelect={() =>
+                                    toggle(
+                                        BindingKeys.setDeleteGeneralProps,
+                                        deleteGeneralProps
+                                    )
+                                }
+                            />
 
-                        <IconToolButton
-                            marker
-                            icon="streetLight"
-                            selected={deleteStreetLights}
-                            tooltipTitle={text("StreetLights", "Straßenlaternen")}
-                            onSelect={() =>
-                                toggle(
-                                    BindingKeys.setDeleteStreetLights,
-                                    deleteStreetLights
-                                )
-                            }
-                        />
+                            <IconToolButton
+                                marker
+                                icon="streetLight"
+                                selected={deleteStreetLights}
+                                tooltipTitle={text("StreetLights", "Straßenlaternen")}
+                                onSelect={() =>
+                                    toggle(
+                                        BindingKeys.setDeleteStreetLights,
+                                        deleteStreetLights
+                                    )
+                                }
+                            />
 
-                        <IconToolButton
-                            marker
-                            icon="quantity"
-                            selected={deleteQuantityObjects}
-                            tooltipTitle={text(
-                                "QuantityObjects",
-                                "Mülleimer und Mengenobjekte"
-                            )}
-                            onSelect={() =>
-                                toggle(
-                                    BindingKeys.setDeleteQuantityObjects,
-                                    deleteQuantityObjects
-                                )
-                            }
-                        />
+                            <IconToolButton
+                                marker
+                                icon="quantity"
+                                selected={deleteQuantityObjects}
+                                tooltipTitle={text(
+                                    "QuantityObjects",
+                                    "Mülleimer und Mengenobjekte"
+                                )}
+                                onSelect={() =>
+                                    toggle(
+                                        BindingKeys.setDeleteQuantityObjects,
+                                        deleteQuantityObjects
+                                    )
+                                }
+                            />
 
-                        <IconToolButton
-                            marker
-                            icon="branding"
-                            selected={deleteBrandingObjects}
-                            tooltipTitle={text(
-                                "Branding",
-                                "Werbung und Branding"
-                            )}
-                            onSelect={() =>
-                                toggle(
-                                    BindingKeys.setDeleteBrandingObjects,
-                                    deleteBrandingObjects
-                                )
-                            }
-                        />
+                            <IconToolButton
+                                marker
+                                icon="branding"
+                                selected={deleteBrandingObjects}
+                                tooltipTitle={text(
+                                    "Branding",
+                                    "Werbung und Branding"
+                                )}
+                                onSelect={() =>
+                                    toggle(
+                                        BindingKeys.setDeleteBrandingObjects,
+                                        deleteBrandingObjects
+                                    )
+                                }
+                            />
 
-                        <IconToolButton
-                            marker
-                            icon="activity"
-                            selected={deleteActivityLocations}
-                            tooltipTitle={text(
-                                "ActivityLocations",
-                                "Aktivitätspunkte"
-                            )}
-                            onSelect={() =>
-                                toggle(
-                                    BindingKeys.setDeleteActivityLocations,
-                                    deleteActivityLocations
-                                )
-                            }
-                        />
+                            <IconToolButton
+                                marker
+                                icon="activity"
+                                selected={deleteActivityLocations}
+                                tooltipTitle={text(
+                                    "ActivityLocations",
+                                    "Aktivitätspunkte"
+                                )}
+                                onSelect={() =>
+                                    toggle(
+                                        BindingKeys.setDeleteActivityLocations,
+                                        deleteActivityLocations
+                                    )
+                                }
+                            />
 
-                        <IconToolButton
-                            marker
-                            icon="spawn"
-                            selected={deleteSpawnLocations}
-                            tooltipTitle={text(
-                                "SpawnLocations",
-                                "Spawnpunkte"
-                            )}
-                            onSelect={() =>
-                                toggle(
-                                    BindingKeys.setDeleteSpawnLocations,
-                                    deleteSpawnLocations
-                                )
-                            }
-                        />
+                            <IconToolButton
+                                marker
+                                icon="spawn"
+                                selected={deleteSpawnLocations}
+                                tooltipTitle={text(
+                                    "SpawnLocations",
+                                    "Spawnpunkte"
+                                )}
+                                onSelect={() =>
+                                    toggle(
+                                        BindingKeys.setDeleteSpawnLocations,
+                                        deleteSpawnLocations
+                                    )
+                                }
+                            />
 
-                        <IconToolButton
-                            marker
-                            icon="lanes"
-                            selected={deleteMarkerNetworks}
-                            tooltipTitle={text(
-                                "AssetLanes",
-                                "Asset-Lanes / SubLanes"
-                            )}
-                            onSelect={() =>
-                                toggle(
-                                    BindingKeys.setDeleteMarkerNetworks,
-                                    deleteMarkerNetworks
-                                )
-                            }
-                        />
+                            <IconToolButton
+                                marker
+                                icon="lanes"
+                                selected={deleteMarkerNetworks}
+                                tooltipTitle={text(
+                                    "AssetLanes",
+                                    "Asset-Lanes / SubLanes"
+                                )}
+                                onSelect={() =>
+                                    toggle(
+                                        BindingKeys.setDeleteMarkerNetworks,
+                                        deleteMarkerNetworks
+                                    )
+                                }
+                            />
 
                         </div>
                     </CompactToolSection>
