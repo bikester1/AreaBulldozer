@@ -1154,11 +1154,6 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
                         }
                     />
 
-                    <IconToolButton icon="assetList" selected={assetSelectionRow.visible}
-                        tooltipTitle={text("AssetSelection", "Assetauswahl")}
-                        tooltipText={text("AssetSelectionToggle", "Assetauswahl ein- oder ausblenden. Beim Ausblenden werden Pipette und Assetfilter ausgeschaltet; die Liste bleibt für diese Sitzung erhalten.")}
-                        onSelect={assetSelectionRow.toggle} />
-
                     <IconToolButton
                         icon="surface"
                         selected={deleteSurfaces}
@@ -1193,6 +1188,11 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
                             )
                         }
                     />
+
+                    <IconToolButton icon="assetList" selected={assetSelectionRow.visible}
+                        tooltipTitle={text("AssetSelection", "Assetauswahl")}
+                        tooltipText={text("AssetSelectionToggle", "Assetauswahl ein- oder ausblenden. Beim Ausblenden werden Pipette und Assetfilter ausgeschaltet; die Liste bleibt für diese Sitzung erhalten.")}
+                        onSelect={assetSelectionRow.toggle} />
                     </div>
                 </CompactToolSection>
 

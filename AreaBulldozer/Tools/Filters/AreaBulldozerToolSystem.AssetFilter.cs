@@ -258,7 +258,7 @@ namespace AreaBulldozer.Tools
                 }
             }
 
-            MarkSpatialIndexStale();
+            // Asset filter works per query; index changes are detected by EnsureSpatialIndexReady.
             if (setting.DeleteCars != previouslyCars) OnCarFilterChanged();
         }
 

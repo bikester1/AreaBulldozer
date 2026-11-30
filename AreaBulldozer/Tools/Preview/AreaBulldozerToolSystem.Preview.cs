@@ -183,6 +183,9 @@ namespace AreaBulldozer.Tools
 
         private readonly HashSet<Entity> m_PreviewSelectedBuildings = new();
 
+        // Further segments of an already decided entity are skipped.
+        private readonly HashSet<Entity> m_PreviewSegmentEntities = new();
+
         private void UpdateSelectionPreview(
             in FilterSnapshot filters)
         {
@@ -212,6 +215,7 @@ namespace AreaBulldozer.Tools
                 m_PreviewSelectedBuildings;
 
             selectedBuildings.Clear();
+            m_PreviewSegmentEntities.Clear();
 
             if (filters.DeleteBuildings)
             {
@@ -331,12 +335,23 @@ namespace AreaBulldozer.Tools
                     continue;
                 }
 
+                if (candidate.IsSegment &&
+                    m_PreviewSegmentEntities.Contains(entity))
+                {
+                    continue;
+                }
+
                 if (!IsCandidateInsideSelection(
                         in candidate,
                         selectionCenter,
                         radius))
                 {
                     continue;
+                }
+
+                if (candidate.IsSegment)
+                {
+                    m_PreviewSegmentEntities.Add(entity);
                 }
 
                 if (!IsSelectionCandidateUsable(in candidate, in filters))
@@ -446,6 +461,7 @@ namespace AreaBulldozer.Tools
             int previewCount = m_NextHighlightedEntities.Count;
             ApplyPreviewHighlightDiff();
             selectedBuildings.Clear();
+            m_PreviewSegmentEntities.Clear();
 
             PerfTrace.End(PerfTrace.PreviewUpdate, previewStart, previewCount);
         }

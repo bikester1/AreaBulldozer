@@ -1,5 +1,7 @@
 using AreaBulldozer.Diagnostics;
+using Game.Common;
 using Game.Objects;
+using Game.Prefabs;
 using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Entities;
@@ -7,21 +9,28 @@ using Unity.Mathematics;
 
 namespace AreaBulldozer.Tools
 {
-    // Incrementally maintained point layers of the spatial preview index.
-    //
-    // Trees, props, buildings, spawn locations and missing-asset objects make up
-    // almost all indexed objects (e.g. 229,000 of 229,600). Instead of rebuilding
-    // them completely whenever something changes, every ECS chunk remembers which
-    // entities it contributed. A sync only re-indexes chunks whose entities were
-    // added/removed (order change) or whose Transform was written since the last
-    // sync, and drops chunks that no longer exist. Unchanged chunks cost one
-    // version comparison.
+    // Incremental point layers: only new, moved or vanished entities touch the index.
     public partial class AreaBulldozerToolSystem
     {
+        private struct SpatialLayerEntry
+        {
+            public long Key;
+            public float2 Position;
+            public uint Traits;
+        }
+
+        private struct PendingLayerEntity
+        {
+            public Entity Entity;
+            public float3 Position;
+            public int MissingState;
+            public uint Traits;
+            public SpatialChunkRecord Record;
+        }
+
         private sealed class SpatialChunkRecord
         {
             public readonly List<Entity> Entities = new();
-            public readonly List<long> Keys = new();
             public bool Seen;
         }
 
@@ -45,36 +54,58 @@ namespace AreaBulldozer.Tools
 
             public readonly Dictionary<ulong, SpatialChunkRecord> Chunks = new();
 
+            public readonly Dictionary<Entity, SpatialLayerEntry> Entries = new();
+
             public bool Active;
+
+            // Index data valid but possibly behind; a sync catches up.
+            public bool Built;
 
             public uint SyncedVersion;
 
-            public int Count;
+            public int Count => Entries.Count;
 
             public void Clear()
             {
                 Index.Clear();
                 Chunks.Clear();
-                Count = 0;
+                Entries.Clear();
                 SyncedVersion = 0;
+                Built = false;
             }
         }
+
+        // Components that decide whether and how an object is indexed.
+        private const uint kLayerTraitOverridden = 1u << 0;
+        private const uint kLayerTraitOwner = 1u << 1;
+        private const uint kLayerTraitMarker = 1u << 2;
+        private const uint kLayerTraitActivityLocation = 1u << 3;
+        private const uint kLayerTraitStreetLight = 1u << 4;
+        private const uint kLayerTraitQuantity = 1u << 5;
+        private const uint kLayerTraitSpawnLocation = 1u << 6;
+        private const uint kLayerTraitBuilding = 1u << 7;
+        private const uint kLayerTraitPlant = 1u << 8;
+
+        private const int kLayerListTrimCapacity = 16384;
 
         private SpatialChunkLayer m_VegetationLayer;
         private SpatialChunkLayer m_BuildingLayer;
         private SpatialChunkLayer m_StaticObjectLayer;
         private SpatialChunkLayer m_SpawnLocationLayer;
         private SpatialChunkLayer m_MissingAssetLayer;
+        private SpatialChunkLayer m_SubElementLayer;
         private SpatialChunkLayer[] m_SpatialLayers;
 
         private readonly List<SpatialChunkRecord> m_ChangedChunkRecords = new();
         private readonly List<ArchetypeChunk> m_ChangedChunks = new();
         private readonly List<ulong> m_VanishedChunkIds = new();
+        private readonly HashSet<Entity> m_LayerStaleEntities = new();
+        private readonly List<PendingLayerEntity> m_LayerEntitiesToIndex = new();
         private readonly Dictionary<long, HashSet<Entity>> m_RemovalGroups = new();
         private readonly List<HashSet<Entity>> m_RemovalSetPool = new();
 
-        // True while a full rebuild runs: only then the per-category diagnostic
-        // counters are updated (they describe the last full build).
+        private int m_LayerIndexChanges;
+
         private bool m_SpatialCountingCategories;
 
         private void InitializeSpatialLayers()
@@ -84,6 +115,7 @@ namespace AreaBulldozer.Tools
             m_StaticObjectLayer = new(SpatialCandidateKind.StaticObject, m_StaticObjectQuery, kSpatialCellSize);
             m_SpawnLocationLayer = new(SpatialCandidateKind.SpawnLocation, m_SpawnLocationQuery, kSpatialCellSize);
             m_MissingAssetLayer = new(SpatialCandidateKind.MissingAsset, m_MissingAssetObjectQuery, kSpatialCellSize);
+            m_SubElementLayer = new(SpatialCandidateKind.SubElement, m_OwnedSubElementPointQuery, kSpatialCellSize);
 
             m_SpatialLayers = new[]
             {
@@ -91,7 +123,8 @@ namespace AreaBulldozer.Tools
                 m_BuildingLayer,
                 m_StaticObjectLayer,
                 m_SpawnLocationLayer,
-                m_MissingAssetLayer
+                m_MissingAssetLayer,
+                m_SubElementLayer
             };
         }
 
@@ -176,6 +209,7 @@ namespace AreaBulldozer.Tools
             m_StaticObjectLayer.Active = true;
             m_SpawnLocationLayer.Active = true;
             m_MissingAssetLayer.Active = m_SpatialMissingAssetsEnabled;
+            m_SubElementLayer.Active = m_SpatialSubElementsEnabled;
 
             m_SpatialCountingCategories = true;
             try
@@ -186,6 +220,7 @@ namespace AreaBulldozer.Tools
                     if (layer.Active)
                     {
                         SyncSpatialLayer(layer, fullBuild: true);
+                        layer.Built = true;
                     }
                 }
             }
@@ -195,9 +230,31 @@ namespace AreaBulldozer.Tools
             }
         }
 
-        // Returns the number of re-indexed or removed chunks.
+        // Built layers are only caught up when switched on again.
+        private void SetSpatialLayerActive(SpatialChunkLayer layer, bool active)
+        {
+            if (!active || layer.Active)
+            {
+                layer.Active = active;
+                return;
+            }
+
+            layer.Active = true;
+            if (layer.Built)
+            {
+                SyncSpatialLayer(layer, fullBuild: false);
+            }
+            else
+            {
+                layer.Clear();
+                SyncSpatialLayer(layer, fullBuild: true);
+                layer.Built = true;
+            }
+        }
+
         private int SyncSpatialLayers()
         {
+            m_LayerIndexChanges = 0;
             int changed = 0;
             foreach (SpatialChunkLayer layer in m_SpatialLayers)
             {
@@ -214,20 +271,12 @@ namespace AreaBulldozer.Tools
             SpatialChunkLayer layer,
             bool fullBuild)
         {
-            // Jobs that write these chunks must be finished before reading them.
-            layer.Query.CompleteDependency();
-
             EntityTypeHandle entityHandle = GetEntityTypeHandle();
             ComponentTypeHandle<Transform> transformHandle =
                 GetComponentTypeHandle<Transform>(true);
             ComponentTypeHandle<Game.Prefabs.PrefabRef> prefabRefHandle =
                 GetComponentTypeHandle<Game.Prefabs.PrefabRef>(true);
 
-            // For these two layers the query already excludes every entity type
-            // that IsMissingAssetObject rejects (buildings, nets, prefabs,
-            // effects, live paths), so the missing check reduces to the cached
-            // prefab lookup. This avoids ~10 component checks per object on the
-            // up to 230,000 trees and objects when the missing-assets filter is on.
             bool fastMissingCheck =
                 m_SpatialMissingAssetsEnabled &&
                 (layer.Kind == SpatialCandidateKind.MissingAsset ||
@@ -235,6 +284,157 @@ namespace AreaBulldozer.Tools
 
             uint lastVersion = layer.SyncedVersion;
 
+            using NativeArray<ArchetypeChunk> chunks =
+                layer.Query.ToArchetypeChunkArray(Allocator.Temp);
+
+            if (!fullBuild)
+            {
+                if (CollectChangedSpatialChunks(layer, chunks, false, lastVersion, ref transformHandle) == 0)
+                {
+                    return 0;
+                }
+            }
+
+            layer.Query.CompleteDependency();
+            CollectChangedSpatialChunks(layer, chunks, fullBuild, lastVersion, ref transformHandle);
+
+            m_LayerStaleEntities.Clear();
+            m_LayerEntitiesToIndex.Clear();
+
+            foreach (ulong chunkId in m_VanishedChunkIds)
+            {
+                SpatialChunkRecord record = layer.Chunks[chunkId];
+                foreach (Entity entity in record.Entities)
+                {
+                    m_LayerStaleEntities.Add(entity);
+                }
+
+                layer.Chunks.Remove(chunkId);
+            }
+
+            foreach (SpatialChunkRecord record in m_ChangedChunkRecords)
+            {
+                foreach (Entity entity in record.Entities)
+                {
+                    m_LayerStaleEntities.Add(entity);
+                }
+
+                record.Entities.Clear();
+            }
+
+            for (int index = 0; index < m_ChangedChunks.Count; index++)
+            {
+                ArchetypeChunk chunk = m_ChangedChunks[index];
+                SpatialChunkRecord record = m_ChangedChunkRecords[index];
+
+                NativeArray<Entity> entities = chunk.GetNativeArray(entityHandle);
+                if (entities.Length == 0)
+                {
+                    continue;
+                }
+
+                NativeArray<Transform> transforms = chunk.GetNativeArray(ref transformHandle);
+                uint traits = GetSpatialLayerTraits(entities[0]);
+
+                bool chunkHasPrefabRef = fastMissingCheck && chunk.Has(ref prefabRefHandle);
+                NativeArray<Game.Prefabs.PrefabRef> prefabRefs = chunkHasPrefabRef
+                    ? chunk.GetNativeArray(ref prefabRefHandle)
+                    : default;
+
+                for (int entityIndex = 0; entityIndex < entities.Length; entityIndex++)
+                {
+                    Entity entity = entities[entityIndex];
+                    float3 position = transforms[entityIndex].m_Position;
+
+                    if (layer.Entries.TryGetValue(entity, out SpatialLayerEntry entry))
+                    {
+                        m_LayerStaleEntities.Remove(entity);
+
+                        if (entry.Traits == traits &&
+                            entry.Position.x == position.x &&
+                            entry.Position.y == position.z)
+                        {
+                            record.Entities.Add(entity);
+                            continue;
+                        }
+
+                        AddLayerRemoval(entry.Key, entity);
+                        layer.Entries.Remove(entity);
+                    }
+
+                    // 0 = unknown (full check), 1 = not missing, 2 = missing.
+                    int missingState = 0;
+                    if (fastMissingCheck)
+                    {
+                        missingState = chunkHasPrefabRef && IsMissingPrefab(prefabRefs[entityIndex].m_Prefab)
+                            ? 2
+                            : 1;
+                    }
+
+                    if (fullBuild)
+                    {
+                        TryIndexLayerEntity(layer, record, entity, position, missingState, traits);
+                    }
+                    else
+                    {
+                        m_LayerEntitiesToIndex.Add(new PendingLayerEntity
+                        {
+                            Entity = entity,
+                            Position = position,
+                            MissingState = missingState,
+                            Traits = traits,
+                            Record = record
+                        });
+                    }
+                }
+            }
+
+            foreach (Entity entity in m_LayerStaleEntities)
+            {
+                if (layer.Entries.TryGetValue(entity, out SpatialLayerEntry entry))
+                {
+                    AddLayerRemoval(entry.Key, entity);
+                    layer.Entries.Remove(entity);
+                }
+            }
+
+            ApplyLayerRemovals(layer);
+
+            foreach (PendingLayerEntity pending in m_LayerEntitiesToIndex)
+            {
+                TryIndexLayerEntity(
+                    layer,
+                    pending.Record,
+                    pending.Entity,
+                    pending.Position,
+                    pending.MissingState,
+                    pending.Traits);
+            }
+
+            layer.SyncedVersion = EntityManager.GlobalSystemVersion;
+
+            int changed = m_ChangedChunks.Count + m_VanishedChunkIds.Count;
+
+            m_ChangedChunkRecords.Clear();
+            m_ChangedChunks.Clear();
+            m_VanishedChunkIds.Clear();
+            m_LayerStaleEntities.Clear();
+            m_LayerEntitiesToIndex.Clear();
+            if (m_LayerEntitiesToIndex.Capacity > kLayerListTrimCapacity)
+            {
+                m_LayerEntitiesToIndex.Capacity = 1024;
+            }
+
+            return changed;
+        }
+
+        private int CollectChangedSpatialChunks(
+            SpatialChunkLayer layer,
+            NativeArray<ArchetypeChunk> chunks,
+            bool fullBuild,
+            uint lastVersion,
+            ref ComponentTypeHandle<Transform> transformHandle)
+        {
             m_ChangedChunkRecords.Clear();
             m_ChangedChunks.Clear();
             m_VanishedChunkIds.Clear();
@@ -244,10 +444,6 @@ namespace AreaBulldozer.Tools
                 record.Seen = false;
             }
 
-            using NativeArray<ArchetypeChunk> chunks =
-                layer.Query.ToArchetypeChunkArray(Allocator.Temp);
-
-            // Pass 1: find changed and new chunks.
             for (int index = 0; index < chunks.Length; index++)
             {
                 ArchetypeChunk chunk = chunks[index];
@@ -282,107 +478,81 @@ namespace AreaBulldozer.Tools
                 }
             }
 
-            // Pass 2: remove everything that is going to be re-indexed or that
-            // no longer exists. All removals happen before any addition, so an
-            // entity that moved to another chunk is not removed again after it
-            // was added from its new chunk.
-            foreach (ulong chunkId in m_VanishedChunkIds)
-            {
-                RemoveSpatialChunkRecord(layer, layer.Chunks[chunkId]);
-                layer.Chunks.Remove(chunkId);
-            }
-
-            foreach (SpatialChunkRecord record in m_ChangedChunkRecords)
-            {
-                RemoveSpatialChunkRecord(layer, record);
-            }
-
-            // Pass 3: index the changed and new chunks.
-            for (int index = 0; index < m_ChangedChunks.Count; index++)
-            {
-                ArchetypeChunk chunk = m_ChangedChunks[index];
-                SpatialChunkRecord record = m_ChangedChunkRecords[index];
-
-                NativeArray<Entity> entities = chunk.GetNativeArray(entityHandle);
-                NativeArray<Transform> transforms = chunk.GetNativeArray(ref transformHandle);
-
-                bool chunkHasPrefabRef = fastMissingCheck && chunk.Has(ref prefabRefHandle);
-                NativeArray<Game.Prefabs.PrefabRef> prefabRefs = chunkHasPrefabRef
-                    ? chunk.GetNativeArray(ref prefabRefHandle)
-                    : default;
-
-                for (int entityIndex = 0; entityIndex < entities.Length; entityIndex++)
-                {
-                    Entity entity = entities[entityIndex];
-                    float3 position = transforms[entityIndex].m_Position;
-
-                    // 0 = unknown (full check), 1 = not missing, 2 = missing.
-                    int missingState = 0;
-                    if (fastMissingCheck)
-                    {
-                        missingState = chunkHasPrefabRef && IsMissingPrefab(prefabRefs[entityIndex].m_Prefab)
-                            ? 2
-                            : 1;
-                    }
-
-                    if (!math.all(math.isfinite(position)) ||
-                        !TryCreateLayerCandidate(layer.Kind, entity, position.xz, missingState, out SpatialCandidate candidate))
-                    {
-                        continue;
-                    }
-
-                    long key = layer.Index.AddPoint(candidate);
-                    record.Entities.Add(entity);
-                    record.Keys.Add(key);
-                    layer.Count++;
-
-                    if (m_SpatialCountingCategories)
-                    {
-                        CountSpatialCandidate(candidate);
-                    }
-                }
-            }
-
-            layer.SyncedVersion = EntityManager.GlobalSystemVersion;
-
-            int changed = m_ChangedChunks.Count + m_VanishedChunkIds.Count;
-
-            m_ChangedChunkRecords.Clear();
-            m_ChangedChunks.Clear();
-            m_VanishedChunkIds.Clear();
-
-            return changed;
+            return m_ChangedChunks.Count + m_VanishedChunkIds.Count;
         }
 
-        private void RemoveSpatialChunkRecord(
+        private void TryIndexLayerEntity(
             SpatialChunkLayer layer,
-            SpatialChunkRecord record)
+            SpatialChunkRecord record,
+            Entity entity,
+            float3 position,
+            int missingState,
+            uint traits)
         {
-            if (record.Entities.Count == 0)
+            if (!math.all(math.isfinite(position)) ||
+                !TryCreateLayerCandidate(layer.Kind, entity, position.xz, missingState, out SpatialCandidate candidate))
             {
                 return;
             }
 
-            for (int index = 0; index < record.Entities.Count; index++)
+            long key = layer.Index.AddPoint(candidate);
+            layer.Entries[entity] = new SpatialLayerEntry
             {
-                long key = record.Keys[index];
-                if (!m_RemovalGroups.TryGetValue(key, out HashSet<Entity> group))
-                {
-                    int last = m_RemovalSetPool.Count - 1;
-                    if (last >= 0)
-                    {
-                        group = m_RemovalSetPool[last];
-                        m_RemovalSetPool.RemoveAt(last);
-                    }
-                    else
-                    {
-                        group = new HashSet<Entity>();
-                    }
+                Key = key,
+                Position = candidate.Position,
+                Traits = traits
+            };
+            record.Entities.Add(entity);
+            m_LayerIndexChanges++;
 
-                    m_RemovalGroups.Add(key, group);
+            if (m_SpatialCountingCategories)
+            {
+                CountSpatialCandidate(candidate);
+            }
+        }
+
+        private uint GetSpatialLayerTraits(Entity entity)
+        {
+            uint traits = 0;
+            if (EntityManager.HasComponent<Overridden>(entity)) traits |= kLayerTraitOverridden;
+            if (EntityManager.HasComponent<Owner>(entity)) traits |= kLayerTraitOwner;
+            if (EntityManager.HasComponent<Game.Objects.Marker>(entity)) traits |= kLayerTraitMarker;
+            if (EntityManager.HasComponent<Game.Objects.ActivityLocation>(entity)) traits |= kLayerTraitActivityLocation;
+            if (EntityManager.HasComponent<StreetLight>(entity)) traits |= kLayerTraitStreetLight;
+            if (EntityManager.HasComponent<Quantity>(entity)) traits |= kLayerTraitQuantity;
+            if (EntityManager.HasComponent<Game.Objects.SpawnLocation>(entity)) traits |= kLayerTraitSpawnLocation;
+            if (EntityManager.HasComponent<Game.Buildings.Building>(entity)) traits |= kLayerTraitBuilding;
+            if (EntityManager.HasComponent<Game.Objects.Plant>(entity)) traits |= kLayerTraitPlant;
+            return traits;
+        }
+
+        private void AddLayerRemoval(long key, Entity entity)
+        {
+            if (!m_RemovalGroups.TryGetValue(key, out HashSet<Entity> group))
+            {
+                int last = m_RemovalSetPool.Count - 1;
+                if (last >= 0)
+                {
+                    group = m_RemovalSetPool[last];
+                    m_RemovalSetPool.RemoveAt(last);
+                }
+                else
+                {
+                    group = new HashSet<Entity>();
                 }
 
-                group.Add(record.Entities[index]);
+                m_RemovalGroups.Add(key, group);
+            }
+
+            group.Add(entity);
+            m_LayerIndexChanges++;
+        }
+
+        private void ApplyLayerRemovals(SpatialChunkLayer layer)
+        {
+            if (m_RemovalGroups.Count == 0)
+            {
+                return;
             }
 
             foreach (KeyValuePair<long, HashSet<Entity>> pair in m_RemovalGroups)
@@ -393,15 +563,8 @@ namespace AreaBulldozer.Tools
             }
 
             m_RemovalGroups.Clear();
-
-            layer.Count -= record.Entities.Count;
-            record.Entities.Clear();
-            record.Keys.Clear();
         }
 
-        // Same acceptance rules as the former full rebuild of these categories.
-        // missingState: 0 = unknown (full IsMissingAssetObject check),
-        // 1 = known not missing, 2 = known missing (see SyncSpatialLayer).
         private bool TryCreateLayerCandidate(
             SpatialCandidateKind kind,
             Entity entity,
@@ -411,7 +574,23 @@ namespace AreaBulldozer.Tools
         {
             candidate = default;
 
-            // Most objects are not missing: reject them before any other check.
+            if (kind == SpatialCandidateKind.SubElement)
+            {
+                if ((m_PendingDeletion != null && m_PendingDeletion.Contains(entity)) ||
+                    !TryGetSubElementParent(entity, out _))
+                {
+                    return false;
+                }
+
+                candidate = new SpatialCandidate(
+                    entity,
+                    position,
+                    SpatialCandidateKind.SubElement,
+                    StaticObjectCategory.None);
+
+                return true;
+            }
+
             if (kind == SpatialCandidateKind.MissingAsset && missingState == 1)
             {
                 return false;
@@ -440,8 +619,7 @@ namespace AreaBulldozer.Tools
 
             bool pedestrianAccess = (kind == SpatialCandidateKind.StaticObject ||
                 kind == SpatialCandidateKind.SpawnLocation) && IsPedestrianAccessLocation(entity);
-            // The broad object query also finds access markers without native SpawnLocation or Marker.
-            // Index them once as spawn locations, including instances tagged Overridden.
+
             if (kind == SpatialCandidateKind.SpawnLocation && pedestrianAccess)
             {
                 return false;
@@ -505,20 +683,90 @@ namespace AreaBulldozer.Tools
             return true;
         }
 
-        // True if roads, paths, areas, asset lanes or the sub-object owners used
-        // by the main index had entities added or removed since it was built.
-        private bool HaveMainSpatialSourcesChanged()
+        private bool UpdateMainSpatialIndexIfChanged()
         {
             uint version = m_SpatialMainIndexVersion;
 
-            return
+            bool networkSourcesChanged =
                 QueryHasOrderChange(m_NetEdgeQuery, version) ||
                 QueryHasOrderChange(m_SurfaceAreaQuery, version) ||
-                (m_SpatialSubElementsEnabled && QueryHasOrderChange(m_OwnedSubElementQuery, version)) ||
-                ((m_SpatialAssetVegetationIndexed || m_SpatialLinkedPropsIndexed) &&
-                    QueryHasOrderChange(m_SubObjectOwnerQuery, version)) ||
+                (m_SpatialSubElementsEnabled &&
+                    QueryHasOrderChange(m_OwnedSubElementCurveQuery, version)) ||
                 (m_SpatialAssetLanesEnabled &&
                     QueryHasOrderChange(m_SubLaneOwnerQuery, version));
+
+            bool subObjectSourcesChanged =
+                SpatialSubObjectsIndexed &&
+                QueryHasOrderChange(m_SubObjectOwnerQuery, version);
+
+            if (!networkSourcesChanged && !subObjectSourcesChanged)
+            {
+                return false;
+            }
+
+            long checkStart = PerfTrace.Begin();
+
+            bool rebuildNetworks = false;
+            if (networkSourcesChanged)
+            {
+                ulong fingerprint = ComputeSpatialNetworkFingerprint();
+                if (fingerprint != m_SpatialNetworkFingerprint)
+                {
+                    m_SpatialNetworkFingerprint = fingerprint;
+                    rebuildNetworks = true;
+                }
+            }
+
+            bool rebuildSubObjects = false;
+            if (subObjectSourcesChanged)
+            {
+                ulong fingerprint = ComputeSpatialSubObjectFingerprint();
+                if (fingerprint != m_SpatialSubObjectFingerprint)
+                {
+                    m_SpatialSubObjectFingerprint = fingerprint;
+                    rebuildSubObjects = true;
+                }
+            }
+
+            if (rebuildSubObjects && m_SpatialSubElementsEnabled)
+            {
+                rebuildNetworks = true;
+            }
+
+            PerfTrace.End(PerfTrace.SpatialMainCheck, checkStart);
+
+            m_SpatialMainIndexVersion = EntityManager.GlobalSystemVersion;
+
+            if (!rebuildNetworks && !rebuildSubObjects)
+            {
+                return false;
+            }
+
+            long mainStart = PerfTrace.Begin();
+
+            if (rebuildSubObjects)
+            {
+                RebuildSpatialSubObjectPart();
+            }
+
+            if (rebuildNetworks)
+            {
+                RebuildSpatialNetworkPart();
+            }
+
+            PerfTrace.End(PerfTrace.SpatialMainRebuild, mainStart, m_SpatialIndexedObjectCount);
+
+            if (Mod.DiagnosticLoggingEnabled)
+            {
+                SafeLogInfo(
+                    "Spatial preview index: " +
+                    (rebuildNetworks ? "roads/paths/areas rebuilt" : string.Empty) +
+                    (rebuildNetworks && rebuildSubObjects ? ", " : string.Empty) +
+                    (rebuildSubObjects ? "sub-object links rebuilt" : string.Empty) +
+                    ".");
+            }
+
+            return true;
         }
 
         private static bool QueryHasOrderChange(
@@ -539,9 +787,6 @@ namespace AreaBulldozer.Tools
             return false;
         }
 
-        // Brings the index up to date without a full rebuild. The main index
-        // (roads, paths, areas, asset lanes) is rebuilt only when its sources
-        // changed and allowMainRebuild is set. Returns true if anything changed.
         private bool SyncSpatialIndex(bool allowMainRebuild)
         {
             if (!m_SpatialIndexReady)
@@ -553,27 +798,23 @@ namespace AreaBulldozer.Tools
 
             int changedChunks = SyncSpatialLayers();
 
-            bool mainRebuilt = false;
-            if (allowMainRebuild && HaveMainSpatialSourcesChanged())
-            {
-                RebuildMainSpatialIndex();
-                mainRebuilt = true;
-            }
+            PerfTrace.End(PerfTrace.SpatialSync, syncStart, changedChunks);
+
+            bool mainRebuilt = allowMainRebuild && UpdateMainSpatialIndexIfChanged();
 
             m_SpatialSyncRequested = false;
 
-            PerfTrace.End(PerfTrace.SpatialSync, syncStart, changedChunks);
+            bool layersChanged = m_LayerIndexChanges > 0;
 
-            if (Mod.DiagnosticLoggingEnabled &&
-                (changedChunks > 0 || mainRebuilt))
+            if (Mod.DiagnosticLoggingEnabled && layersChanged)
             {
                 SafeLogInfo(
-                    $"Spatial preview index synchronized: {changedChunks} chunks updated" +
-                    (mainRebuilt ? ", roads/paths/areas rebuilt" : string.Empty) +
-                    $", {m_SpatialIndexedObjectCount + SpatialLayerObjectCount} objects.");
+                    $"Spatial preview index synchronized: {changedChunks} chunks checked, " +
+                    $"{m_LayerIndexChanges} entries changed, " +
+                    $"{m_SpatialIndexedObjectCount + SpatialLayerObjectCount} objects.");
             }
 
-            return changedChunks > 0 || mainRebuilt;
+            return layersChanged || mainRebuilt;
         }
 
         // For changes the tool made itself (e.g. undo): synchronize on the next

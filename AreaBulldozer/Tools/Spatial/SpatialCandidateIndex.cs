@@ -128,7 +128,27 @@ namespace AreaBulldozer.Tools
                 return;
             }
 
-            bucket.RemoveAll(candidate => entities.Contains(candidate.Entity));
+            int write = 0;
+            for (int read = 0; read < bucket.Count; read++)
+            {
+                SpatialCandidate candidate = bucket[read];
+                if (entities.Contains(candidate.Entity))
+                {
+                    continue;
+                }
+
+                if (write != read)
+                {
+                    bucket[write] = candidate;
+                }
+
+                write++;
+            }
+
+            if (write < bucket.Count)
+            {
+                bucket.RemoveRange(write, bucket.Count - write);
+            }
 
             if (bucket.Count == 0)
             {
@@ -211,10 +231,38 @@ namespace AreaBulldozer.Tools
                         continue;
                     }
 
-                    target.AddRange(
-                        bucket);
+                    for (int index = 0; index < bucket.Count; index++)
+                    {
+                        SpatialCandidate candidate = bucket[index];
+                        if (IsReportedFromCell(in candidate, cellX, cellZ, minCellX, minCellZ))
+                        {
+                            target.Add(candidate);
+                        }
+                    }
                 }
             }
+        }
+
+        // Multi-cell candidates are reported only from their first cell in the query range.
+        private bool IsReportedFromCell(
+            in SpatialCandidate candidate,
+            int cellX,
+            int cellZ,
+            int queryMinCellX,
+            int queryMinCellZ)
+        {
+            float2 start = candidate.Position;
+            float2 end = candidate.EndPosition;
+
+            if (start.x == end.x && start.y == end.y)
+            {
+                return true;
+            }
+
+            int firstCellX = math.max(GetCellCoordinate(math.min(start.x, end.x)), queryMinCellX);
+            int firstCellZ = math.max(GetCellCoordinate(math.min(start.y, end.y)), queryMinCellZ);
+
+            return firstCellX == cellX && firstCellZ == cellZ;
         }
 
         private int GetCellCoordinate(

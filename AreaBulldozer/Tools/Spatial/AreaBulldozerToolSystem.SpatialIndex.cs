@@ -24,6 +24,8 @@ namespace AreaBulldozer.Tools
         private float m_SpatialLastRefreshRebuildTime;
 
         private uint m_SpatialMainIndexVersion;
+        private ulong m_SpatialNetworkFingerprint;
+        private ulong m_SpatialSubObjectFingerprint;
         private bool m_SpatialSyncRequested;
         private readonly List<SpatialCandidate> m_SpatialQueryResult = new();
 
@@ -236,8 +238,6 @@ namespace AreaBulldozer.Tools
 
         private bool m_SpatialMissingAssetsEnabled;
         private bool m_SpatialSubElementsEnabled;
-
-        // Undo must identify asset vegetation even with the protection toggle off.
         private bool NeedsAssetVegetationIndex =>
             Mod.Settings?.DeleteTrees ?? false;
 
@@ -249,14 +249,25 @@ namespace AreaBulldozer.Tools
 
         private bool EnsureSpatialIndexReady()
         {
+            // Missing assets change every layer, so they still need a full rebuild.
             if (!m_SpatialIndexReady ||
-                m_SpatialMissingAssetsEnabled != (Mod.Settings?.DeleteMissingAssets ?? false) ||
-                m_SpatialSubElementsEnabled != (Mod.Settings?.DeleteSubElements ?? false) ||
-                m_SpatialAssetLanesEnabled != NeedsAssetLaneIndex ||
-                m_SpatialAssetVegetationIndexed != NeedsAssetVegetationIndex ||
-                m_SpatialLinkedPropsIndexed != NeedsLinkedPropIndex)
+                m_SpatialMissingAssetsEnabled != (Mod.Settings?.DeleteMissingAssets ?? false))
             {
                 RebuildSpatialIndex();
+                return true;
+            }
+
+            bool subElements = Mod.Settings?.DeleteSubElements ?? false;
+            bool assetLanes = NeedsAssetLaneIndex;
+            bool assetVegetation = NeedsAssetVegetationIndex;
+            bool linkedProps = NeedsLinkedPropIndex;
+
+            if (m_SpatialSubElementsEnabled != subElements ||
+                m_SpatialAssetLanesEnabled != assetLanes ||
+                m_SpatialAssetVegetationIndexed != assetVegetation ||
+                m_SpatialLinkedPropsIndexed != linkedProps)
+            {
+                ApplySpatialFilterChange(subElements, assetLanes, assetVegetation, linkedProps);
                 return true;
             }
 
@@ -277,15 +288,28 @@ namespace AreaBulldozer.Tools
             }
         }
 
+        private bool SpatialSubObjectsIndexed =>
+            m_SpatialAssetVegetationIndexed || m_SpatialLinkedPropsIndexed;
+
         private void BuildMainSpatialIndex()
         {
-            if (m_SpatialAssetVegetationIndexed || m_SpatialLinkedPropsIndexed)
+            if (SpatialSubObjectsIndexed)
             {
                 IndexAssetSubObjects();
             }
 
-            AddRoadEdgesToSpatialIndex();
-            AddPathAndRailwayEdgesToSpatialIndex();
+            BuildSpatialNetworkPart();
+
+            m_SpatialNetworkFingerprint = ComputeSpatialNetworkFingerprint();
+            m_SpatialSubObjectFingerprint = SpatialSubObjectsIndexed
+                ? ComputeSpatialSubObjectFingerprint()
+                : 0;
+            m_SpatialMainIndexVersion = EntityManager.GlobalSystemVersion;
+        }
+
+        private void BuildSpatialNetworkPart()
+        {
+            AddNetworkEdgesToSpatialIndex();
             AddSurfaceAreasToSpatialIndex();
 
             if (m_SpatialAssetLanesEnabled)
@@ -293,26 +317,97 @@ namespace AreaBulldozer.Tools
                 AddAssetLanesToSpatialIndex();
             }
 
+            // Needs m_SpatialLinkedProps: the sub-object part is built first.
             if (m_SpatialSubElementsEnabled)
             {
                 AddSubElementsToSpatialIndex();
             }
-
-            m_SpatialMainIndexVersion = EntityManager.GlobalSystemVersion;
         }
 
-        private void RebuildMainSpatialIndex()
+        private void RebuildSpatialNetworkPart()
         {
-            long mainStart = PerfTrace.Begin();
+            long partStart = PerfTrace.Begin();
 
             m_SpatialIndex.Clear();
+            ResetMainSpatialCounters();
+            BuildSpatialNetworkPart();
+
+            PerfTrace.End(PerfTrace.SpatialNetworkPart, partStart, m_SpatialIndexedObjectCount);
+        }
+
+        private void RebuildSpatialSubObjectPart()
+        {
+            long partStart = PerfTrace.Begin();
+
             m_SpatialAssetVegetation.Clear();
             m_SpatialLinkedProps.Clear();
-            ResetMainSpatialCounters();
 
-            BuildMainSpatialIndex();
+            if (SpatialSubObjectsIndexed)
+            {
+                IndexAssetSubObjects();
+            }
 
-            PerfTrace.End(PerfTrace.SpatialMainRebuild, mainStart, m_SpatialIndexedObjectCount);
+            PerfTrace.End(PerfTrace.SpatialSubObjectPart, partStart, m_SpatialLinkedProps.Count + m_SpatialAssetVegetation.Count);
+        }
+
+        private void ApplySpatialFilterChange(
+            bool subElements,
+            bool assetLanes,
+            bool assetVegetation,
+            bool linkedProps)
+        {
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            long changeStart = PerfTrace.Begin();
+
+            bool subElementsChanged = m_SpatialSubElementsEnabled != subElements;
+
+            bool rebuildSubObjects =
+                subElementsChanged ||
+                m_SpatialAssetVegetationIndexed != assetVegetation ||
+                m_SpatialLinkedPropsIndexed != linkedProps;
+
+            bool rebuildNetworks =
+                subElementsChanged ||
+                m_SpatialAssetLanesEnabled != assetLanes ||
+                (rebuildSubObjects && subElements);
+
+            m_SpatialSubElementsEnabled = subElements;
+            m_SpatialAssetLanesEnabled = assetLanes;
+            m_SpatialAssetVegetationIndexed = assetVegetation;
+            m_SpatialLinkedPropsIndexed = linkedProps;
+
+            SetSpatialLayerActive(m_VegetationLayer, assetVegetation);
+            SetSpatialLayerActive(m_SubElementLayer, subElements);
+
+            if (rebuildSubObjects)
+            {
+                RebuildSpatialSubObjectPart();
+                m_SpatialSubObjectFingerprint = SpatialSubObjectsIndexed
+                    ? ComputeSpatialSubObjectFingerprint()
+                    : 0;
+            }
+
+            if (rebuildNetworks)
+            {
+                RebuildSpatialNetworkPart();
+                m_SpatialNetworkFingerprint = ComputeSpatialNetworkFingerprint();
+            }
+
+            m_LastPreviewRadius = -1f;
+
+            stopwatch.Stop();
+            PerfTrace.End(PerfTrace.SpatialFilterChange, changeStart, m_SpatialIndexedObjectCount + SpatialLayerObjectCount);
+
+            if (Mod.DiagnosticLoggingEnabled)
+            {
+                SafeLogInfo(
+                    $"Spatial preview index updated for filter change: " +
+                    $"{m_SpatialIndexedObjectCount + SpatialLayerObjectCount} objects, " +
+                    $"{stopwatch.ElapsedMilliseconds} ms" +
+                    (rebuildSubObjects ? ", sub-object links rebuilt" : string.Empty) +
+                    (rebuildNetworks ? ", roads/paths/areas rebuilt" : string.Empty) +
+                    ".");
+            }
         }
 
         private void RefreshSpatialIndexIfNeeded()
@@ -450,108 +545,115 @@ namespace AreaBulldozer.Tools
         private void IndexAssetSubObjects()
         {
             // Some plants and props are registered only in the parent's buffer.
-            using NativeArray<Entity> parents = m_SubObjectOwnerQuery.ToEntityArray(Allocator.Temp);
+            m_SubObjectOwnerQuery.CompleteDependency();
 
-            foreach (Entity parent in parents)
+            EntityTypeHandle entityHandle = GetEntityTypeHandle();
+            BufferTypeHandle<Game.Objects.SubObject> subObjectHandle =
+                GetBufferTypeHandle<Game.Objects.SubObject>(true);
+            ComponentLookup<Owner> ownerLookup = GetComponentLookup<Owner>(true);
+            ComponentLookup<Plant> plantLookup = GetComponentLookup<Plant>(true);
+
+            using NativeArray<ArchetypeChunk> chunks =
+                m_SubObjectOwnerQuery.ToArchetypeChunkArray(Allocator.Temp);
+
+            for (int chunkIndex = 0; chunkIndex < chunks.Length; chunkIndex++)
             {
-                DynamicBuffer<Game.Objects.SubObject> children =
-                    EntityManager.GetBuffer<Game.Objects.SubObject>(parent, true);
+                ArchetypeChunk chunk = chunks[chunkIndex];
+                NativeArray<Entity> parents = chunk.GetNativeArray(entityHandle);
+                BufferAccessor<Game.Objects.SubObject> buffers =
+                    chunk.GetBufferAccessor(ref subObjectHandle);
 
-                for (int index = 0; index < children.Length; index++)
+                for (int parentIndex = 0; parentIndex < parents.Length; parentIndex++)
                 {
-                    Entity child = children[index].m_SubObject;
-                    if (child == Entity.Null || !EntityManager.Exists(child) ||
-                        EntityManager.HasComponent<Owner>(child))
-                    {
-                        continue;
-                    }
-
-                    if ((m_SpatialAssetVegetationIndexed || m_SpatialSubElementsEnabled) &&
-                        EntityManager.HasComponent<Plant>(child))
-                    {
-                        m_SpatialAssetVegetation[child] =
-                            m_SpatialAssetVegetation.TryGetValue(child, out Entity indexedParent) &&
-                            indexedParent != parent
-                                ? Entity.Null
-                                : parent;
-                    }
-
-                    if (m_SpatialLinkedPropsIndexed)
-                    {
-                        m_SpatialLinkedProps[child] =
-                            m_SpatialLinkedProps.TryGetValue(child, out Entity linkedParent) &&
-                            linkedParent != parent
-                                ? Entity.Null
-                                : parent;
-                    }
+                    IndexAssetSubObjectsOf(parents[parentIndex], buffers[parentIndex], ref ownerLookup, ref plantLookup);
                 }
             }
         }
 
-        private void AddRoadEdgesToSpatialIndex()
+        private void IndexAssetSubObjectsOf(
+            Entity parent,
+            DynamicBuffer<Game.Objects.SubObject> children,
+            ref ComponentLookup<Owner> ownerLookup,
+            ref ComponentLookup<Plant> plantLookup)
         {
-            NativeArray<Entity> roadEdges =
-                m_NetEdgeQuery.ToEntityArray(
-                    Allocator.Temp);
-
-            m_SpatialRoadQueryCount =
-                roadEdges.Length;
-
-            try
+            for (int index = 0; index < children.Length; index++)
             {
-                foreach (Entity entity in roadEdges)
+                Entity child = children[index].m_SubObject;
+                if (child == Entity.Null || !EntityManager.Exists(child) ||
+                    ownerLookup.HasComponent(child))
                 {
-                    if (!IsEntityUsable(entity) ||
-                        (m_PendingDeletion != null &&
-                         m_PendingDeletion.Contains(entity)))
-                    {
-                        continue;
-                    }
-
-                    if (!IsMainRoadEdgeEntity(entity))
-                    {
-                        m_SpatialRejectedRoadOwnerCount++;
-                        continue;
-                    }
-
-                    if (!TryGetNetworkEndpointPositions(
-                            entity,
-                            out float3 startPosition,
-                            out float3 endPosition))
-                    {
-                        m_SpatialRoadEndpointFailureCount++;
-                        continue;
-                    }
-
-                    AddNetworkCurveToSpatialIndex(entity, SpatialCandidateKind.Road,
-                        startPosition, endPosition);
+                    continue;
                 }
-            }
-            finally
-            {
-                roadEdges.Dispose();
+
+                if ((m_SpatialAssetVegetationIndexed || m_SpatialSubElementsEnabled) &&
+                    plantLookup.HasComponent(child))
+                {
+                    m_SpatialAssetVegetation[child] =
+                        m_SpatialAssetVegetation.TryGetValue(child, out Entity indexedParent) &&
+                        indexedParent != parent
+                            ? Entity.Null
+                            : parent;
+                }
+
+                if (m_SpatialLinkedPropsIndexed)
+                {
+                    m_SpatialLinkedProps[child] =
+                        m_SpatialLinkedProps.TryGetValue(child, out Entity linkedParent) &&
+                        linkedParent != parent
+                            ? Entity.Null
+                            : parent;
+                }
             }
         }
 
-        private void AddPathAndRailwayEdgesToSpatialIndex()
+        private void AddNetworkEdgesToSpatialIndex()
         {
             NativeArray<Entity> netEdges =
                 m_NetEdgeQuery.ToEntityArray(
                     Allocator.Temp);
 
-            m_SpatialPathQueryCount =
-                netEdges.Length;
-
-            m_SpatialRailwayQueryCount =
-                netEdges.Length;
+            m_SpatialRoadQueryCount = netEdges.Length;
+            m_SpatialPathQueryCount = netEdges.Length;
+            m_SpatialRailwayQueryCount = netEdges.Length;
 
             try
             {
                 foreach (Entity entity in netEdges)
                 {
-                    if (!IsEntityUsable(entity, allowOverridden: m_SpatialAssetLanesEnabled) ||
+                    if (!IsEntityUsable(entity, allowOverridden: true) ||
                         (m_PendingDeletion != null &&
                          m_PendingDeletion.Contains(entity)))
+                    {
+                        continue;
+                    }
+
+                    bool overridden = EntityManager.HasComponent<Overridden>(entity);
+                    bool isMainRoad = !overridden && IsMainRoadEdgeEntity(entity);
+
+                    if (!overridden)
+                    {
+                        if (isMainRoad)
+                        {
+                            if (TryGetNetworkEndpointPositions(
+                                    entity,
+                                    out float3 roadStart,
+                                    out float3 roadEnd))
+                            {
+                                AddNetworkCurveToSpatialIndex(entity, SpatialCandidateKind.Road,
+                                    roadStart, roadEnd);
+                            }
+                            else
+                            {
+                                m_SpatialRoadEndpointFailureCount++;
+                            }
+                        }
+                        else
+                        {
+                            m_SpatialRejectedRoadOwnerCount++;
+                        }
+                    }
+
+                    if (overridden && !m_SpatialAssetLanesEnabled)
                     {
                         continue;
                     }
@@ -566,14 +668,8 @@ namespace AreaBulldozer.Tools
                         continue;
                     }
 
-                    if (EntityManager.HasComponent<Overridden>(entity))
+                    if (overridden || isMainRoad)
                     {
-                        continue;
-                    }
-
-                    if (IsMainRoadEdgeEntity(entity))
-                    {
-                        // Already indexed by AddRoadEdgesToSpatialIndex.
                         continue;
                     }
 
@@ -656,7 +752,6 @@ namespace AreaBulldozer.Tools
                 }
                 else
                 {
-                    // Statistics count entities, not their curve samples.
                     m_SpatialIndex.Add(candidate);
                 }
                 start = end;
@@ -1011,7 +1106,6 @@ namespace AreaBulldozer.Tools
                 return false;
             }
 
-            // Runtime lane types cover generated lanes whose prefab flags are incomplete.
             return EntityManager.HasComponent<Game.Net.CarLane>(lane) ||
                    EntityManager.HasComponent<Game.Net.PedestrianLane>(lane) ||
                    EntityManager.HasComponent<Game.Net.ParkingLane>(lane) ||
@@ -1090,7 +1184,6 @@ namespace AreaBulldozer.Tools
                 return false;
             }
 
-            // Match the rendered vehicle, whose simulation transform may be ahead.
             if (EntityManager.HasComponent<Game.Rendering.InterpolatedTransform>(entity))
             {
                 position = EntityManager.GetComponentData<Game.Rendering.InterpolatedTransform>(entity).m_Position;
@@ -1232,7 +1325,6 @@ namespace AreaBulldozer.Tools
             {
                 float3 simulationPosition = carTransforms[index].m_Position;
 
-                // Written as "not inside" so non-finite positions are skipped too.
                 if (!(math.distancesq(simulationPosition.xz, center) <= coarseRadiusSquared))
                 {
                     continue;
@@ -1241,7 +1333,6 @@ namespace AreaBulldozer.Tools
                 nearbyCars++;
                 Entity car = cars[index];
 
-                // Use the live, rendered position for both preview and deletion.
                 if (!IsEntityUsable(car) ||
                     (m_PendingDeletion != null && m_PendingDeletion.Contains(car)) ||
                     (m_SpatialMissingAssetsEnabled && IsMissingAssetObject(car)) ||

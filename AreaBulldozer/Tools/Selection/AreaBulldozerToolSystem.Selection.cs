@@ -11,6 +11,8 @@ namespace AreaBulldozer.Tools
     public partial class AreaBulldozerToolSystem
     {
 
+        private readonly HashSet<Entity> m_DeleteSegmentEntities = new();
+
         private void DeleteSelectedObjects(bool continueUndoStroke = false)
         {
             long deleteStart = PerfTrace.Begin();
@@ -116,6 +118,8 @@ namespace AreaBulldozer.Tools
             HashSet<Entity> selectedCars =
                 new();
 
+            m_DeleteSegmentEntities.Clear();
+
             if (filters.DeleteBuildings)
             {
                 foreach (
@@ -145,7 +149,6 @@ namespace AreaBulldozer.Tools
             {
                 if (candidate.IsMissingAsset)
                 {
-                    // Recheck at use time; an asset may have become available again.
                     if (!filters.DeleteMissingAssets || !IsMissingAssetObject(candidate.Entity))
                     {
                         continue;
@@ -230,12 +233,23 @@ namespace AreaBulldozer.Tools
                     continue;
                 }
 
+                if (candidate.IsSegment &&
+                    m_DeleteSegmentEntities.Contains(candidate.Entity))
+                {
+                    continue;
+                }
+
                 if (!IsCandidateInsideSelection(
                         candidate,
                         selectionCenter,
                         radius))
                 {
                     continue;
+                }
+
+                if (candidate.IsSegment)
+                {
+                    m_DeleteSegmentEntities.Add(candidate.Entity);
                 }
 
                 Entity entity =

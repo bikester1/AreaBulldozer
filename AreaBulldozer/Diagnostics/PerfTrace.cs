@@ -25,8 +25,12 @@ namespace AreaBulldozer.Diagnostics
         internal const int DeleteSelection = 6;
         internal const int SpatialSync = 7;
         internal const int SpatialMainRebuild = 8;
+        internal const int SpatialMainCheck = 9;
+        internal const int SpatialSubObjectPart = 10;
+        internal const int SpatialNetworkPart = 11;
+        internal const int SpatialFilterChange = 12;
 
-        private const int PointCount = 9;
+        private const int PointCount = 13;
 
         private static readonly long[] Calls = new long[PointCount];
         private static readonly long[] TotalTicks = new long[PointCount];
@@ -140,7 +144,11 @@ namespace AreaBulldozer.Diagnostics
                 case SurfaceOutline: return "Surface outline (per frame)";
                 case DeleteSelection: return "Delete selection";
                 case SpatialSync: return "Spatial index sync (items = chunks)";
-                case SpatialMainRebuild: return "Main index rebuild (roads/paths/areas)";
+                case SpatialMainRebuild: return "Main index rebuild (roads/paths/areas/sub-objects)";
+                case SpatialMainCheck: return "Main index change check (fingerprint)";
+                case SpatialSubObjectPart: return "Main index part: sub-object links";
+                case SpatialNetworkPart: return "Main index part: roads/paths/areas/lanes/sub-element curves";
+                case SpatialFilterChange: return "Index update after filter change (no full rebuild)";
                 default: return "Point " + point;
             }
         }
