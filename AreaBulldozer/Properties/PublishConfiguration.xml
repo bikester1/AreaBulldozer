@@ -167,14 +167,14 @@
 	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-area-bulldozer-area-deletion-tool-with-object-filters.1937211/" />
 
 	<!-- Mod version -->
-	<ModVersion Value="2.3.1" />
+	<ModVersion Value="2.3.2" />
 
 	<!--
 	Recommended game version.
 	Replace this with the game version against which the mod was tested.
 	Do not leave an outdated value such as 1.0.* when publishing.
 	-->
-	<GameVersion Value="1.6.*" />
+	<GameVersion Value="1.7.*" />
 
 	<!--
 	Only add actual dependencies.
