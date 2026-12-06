@@ -26,6 +26,7 @@ export type AreaBulldozerIconType =
     | "road"
     | "path"
     | "rail"
+    | "utility"
     | "surface"
     | "props"
     | "generalProps"
@@ -250,6 +251,14 @@ export function AreaBulldozerIcon({ type }: { type: AreaBulldozerIconType }) {
                 </svg>
             );
 
+        case "utility":
+            // Power pole with wires and a pipe below.
+            return (
+                <svg {...common}>
+                    <path d="M16 4v14M10 7h12M11 11h10M10 7 4 10M22 7l6 3" />
+                    <path d="M4 22h24v5H4z" />
+                </svg>
+            );
         case "surface":
             return (
                 <svg {...common}>

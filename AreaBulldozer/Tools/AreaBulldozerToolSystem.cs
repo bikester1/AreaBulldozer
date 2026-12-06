@@ -646,14 +646,19 @@ namespace AreaBulldozer.Tools
             GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            // Entities of the previous city are gone: build from scratch.
-            MarkSpatialIndexStale();
+            // Drop the previous city's index and free its memory.
+            ReleaseSpatialIndexMemory();
             ClearPrefabTraitsCache();
             ClearUndoPreview();
             ClearDeletionUndo();
             ClearAssetSelectionUndo();
             ResetAssetFilterRuntime();
             m_DeletionUndoRequested = false;
+
+            if (mode == GameMode.Game || mode == GameMode.Editor)
+            {
+                PrebuildSpatialIndexAfterLoad();
+            }
         }
 
         protected override void OnStartRunning()
@@ -731,6 +736,8 @@ namespace AreaBulldozer.Tools
             ResetAssetFilterRuntime();
             m_DeletionUndoRequested = false;
             requireUnderground = false;
+            requirePipelines = false;
+            requireNet = default;
             m_HeightClassifications.Clear();
             m_ApplyAction?.Disable();
             m_RotateSquareHoldAction?.Disable();

@@ -233,6 +233,8 @@ namespace AreaBulldozer.Tools
                 setting.DeletePaths = true;
             else if (IsMainRailwayEdgeEntity(target))
                 setting.DeleteRailways = true;
+            else if (IsMainUtilityEdgeEntity(target))
+                setting.DeleteUtilities = true;
             else if (EntityManager.HasComponent<Game.Areas.Surface>(target) ||
                      EntityManager.HasComponent<Game.Areas.Space>(target))
                 setting.DeleteSurfaces = true;

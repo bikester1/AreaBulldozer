@@ -25,6 +25,8 @@ import {
     deletePaths$,
     deleteQuantityObjects$,
     deleteRailways$,
+    deleteUtilities$,
+    buildingConditionFilter$,
     deleteRoads$,
     deleteSpawnLocations$,
     deleteStaticObjects$,
@@ -90,6 +92,7 @@ const UNDO_PREVIEW_KIND_LABELS = [
     ["SpawnLocations", "Spawnpunkte"],
     ["AssetLanes", "Asset Lanes"],
     ["SubElements", "Sub-Elemente"],
+    ["Utilities", "Leitungen"],
 ] as const;
 
 const freeAreaPolygon$ = bindValue<boolean>(
@@ -442,6 +445,13 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
             false
         );
 
+        const deleteUtilities = useSafeValue("deleteUtilities$", deleteUtilities$, false);
+        const buildingConditionFilter = useSafeValue(
+            "buildingConditionFilter$",
+            buildingConditionFilter$,
+            0
+        );
+
         const deleteSurfaces = useSafeValue(
             "deleteSurfaces$",
             deleteSurfaces$,
@@ -607,6 +617,22 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
                 mod.id,
                 BindingKeys.setTreeAgeFilter,
                 (treeAgeFilter + direction + treeAgeLabels.length) % treeAgeLabels.length
+            );
+
+        // Order follows AreaBulldozerBuildingConditionFilter in the tool.
+        const buildingConditionLabels = [
+            text("BuildingConditionAll", "Alle Gebäude"),
+            text("BuildingConditionAbandoned", "Verlassen"),
+            text("BuildingConditionDestroyed", "Zerstört"),
+            text("BuildingConditionCondemned", "Zum Abriss bestimmt"),
+        ];
+
+        const cycleBuildingCondition = (direction: number) =>
+            trigger(
+                mod.id,
+                BindingKeys.setBuildingConditionFilter,
+                (buildingConditionFilter + direction + buildingConditionLabels.length) %
+                    buildingConditionLabels.length
             );
 
         const setRadius = (next: number) =>
@@ -1160,6 +1186,17 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
                         />
 
                         <IconToolButton
+                            icon="utility"
+                            selected={deleteUtilities}
+                            tooltipTitle={text("Utilities", "Leitungen")}
+                            tooltipText={text(
+                                "UtilitiesTooltip",
+                                "Eigenständige Strom-, Wasser-, Abwasser- und Regenwasserleitungen löschen. Leitungen in Straßen und gebäudeeigene Anschlüsse bleiben erhalten. Für unterirdische Leitungen den Höhenfilter „Unterhalb Gelände“ verwenden."
+                            )}
+                            onSelect={() => toggle(BindingKeys.setDeleteUtilities, deleteUtilities)}
+                        />
+
+                        <IconToolButton
                             icon="surface"
                             selected={deleteSurfaces}
                             tooltipTitle={text("SurfacesShort", "Flächen")}
@@ -1220,6 +1257,19 @@ export const AreaBulldozerSections: ModuleRegistryExtend = (Component: any) => {
                             increaseTooltip={text("TreeAgeNext", "Nächste Altersstufe")}
                             onDecrease={() => cycleTreeAge(-1)}
                             onIncrease={() => cycleTreeAge(1)}
+                        />
+                    </CompactToolSection>
+                )}
+
+                {deleteBuildings && (
+                    <CompactToolSection title={text("BuildingCondition", "Gebäudezustand")}>
+                        <Stepper
+                            wide
+                            value={buildingConditionLabels[buildingConditionFilter] ?? buildingConditionLabels[0]}
+                            decreaseTooltip={text("BuildingConditionPrevious", "Vorheriger Zustand")}
+                            increaseTooltip={text("BuildingConditionNext", "Nächster Zustand")}
+                            onDecrease={() => cycleBuildingCondition(-1)}
+                            onIncrease={() => cycleBuildingCondition(1)}
                         />
                     </CompactToolSection>
                 )}

@@ -128,65 +128,9 @@ namespace AreaBulldozer.Tools
                  IsActivityLocationTarget(entity));
         }
 
-        private void AddSubElementsToSpatialIndex()
+        // Children without Owner; owned curves are handled by UpdateSubElementCurveSource.
+        private void AddLinkedPropSubElementsToSpatialIndex()
         {
-            m_OwnedSubElementCurveQuery.CompleteDependency();
-
-            EntityTypeHandle entityHandle = GetEntityTypeHandle();
-            ComponentTypeHandle<Owner> ownerHandle = GetComponentTypeHandle<Owner>(true);
-            ComponentTypeHandle<PrefabRef> prefabRefHandle = GetComponentTypeHandle<PrefabRef>(true);
-            ComponentTypeHandle<Lane> laneHandle = GetComponentTypeHandle<Lane>(true);
-            ComponentTypeHandle<Edge> edgeHandle = GetComponentTypeHandle<Edge>(true);
-            ComponentLookup<Edge> edgeLookup = GetComponentLookup<Edge>(true);
-            ComponentLookup<Game.Net.Node> nodeLookup = GetComponentLookup<Game.Net.Node>(true);
-            var fencePrefabs = new Dictionary<Entity, bool>();
-
-            using NativeArray<ArchetypeChunk> chunks =
-                m_OwnedSubElementCurveQuery.ToArchetypeChunkArray(Allocator.Temp);
-
-            for (int chunkIndex = 0; chunkIndex < chunks.Length; chunkIndex++)
-            {
-                ArchetypeChunk chunk = chunks[chunkIndex];
-                NativeArray<Entity> entities = chunk.GetNativeArray(entityHandle);
-                bool networkLaneChunk = chunk.Has(ref laneHandle) && !chunk.Has(ref edgeHandle);
-
-                if (!networkLaneChunk)
-                {
-                    for (int index = 0; index < entities.Length; index++)
-                    {
-                        AddSubElementToSpatialIndex(entities[index]);
-                    }
-
-                    continue;
-                }
-
-                NativeArray<Owner> owners = chunk.GetNativeArray(ref ownerHandle);
-                NativeArray<PrefabRef> prefabRefs = chunk.GetNativeArray(ref prefabRefHandle);
-
-                for (int index = 0; index < entities.Length; index++)
-                {
-                    Entity owner = owners[index].m_Owner;
-                    if (edgeLookup.HasComponent(owner) || nodeLookup.HasComponent(owner))
-                    {
-                        Entity prefab = prefabRefs[index].m_Prefab;
-                        if (!fencePrefabs.TryGetValue(prefab, out bool isFence))
-                        {
-                            isFence = prefab != Entity.Null &&
-                                EntityManager.Exists(prefab) &&
-                                IsFenceLanePrefab(prefab);
-                            fencePrefabs.Add(prefab, isFence);
-                        }
-
-                        if (!isFence)
-                        {
-                            continue;
-                        }
-                    }
-
-                    AddSubElementToSpatialIndex(entities[index]);
-                }
-            }
-
             foreach (Entity entity in m_SpatialLinkedProps.Keys)
             {
                 AddSubElementToSpatialIndex(entity);
@@ -219,9 +163,19 @@ namespace AreaBulldozer.Tools
                 return false;
             }
 
+            bool hasBuilding = TryGetOwningRootBuilding(parent, out Entity building);
+
+            // The game removes children of a building that is already being deleted; deleting them twice can crash.
+            if (hasBuilding &&
+                (!IsEntityUsable(building, allowOverridden: true) ||
+                 (m_PendingDeletion != null && m_PendingDeletion.Contains(building))))
+            {
+                return false;
+            }
+
             return selectedBuildings.Count == 0 ||
                 (!selectedBuildings.Contains(parent) &&
-                 (!TryGetOwningRootBuilding(parent, out Entity building) || !selectedBuildings.Contains(building)));
+                 (!hasBuilding || !selectedBuildings.Contains(building)));
         }
     }
 }

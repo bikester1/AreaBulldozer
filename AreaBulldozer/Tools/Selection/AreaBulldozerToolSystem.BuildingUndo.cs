@@ -28,6 +28,7 @@ namespace AreaBulldozer.Tools
         {
             if (!EntityManager.HasComponent<Building>(entity) ||
                 EntityManager.HasComponent<Owner>(entity) ||
+                IsDamagedOrAbandonedBuilding(entity) ||
                 !EntityManager.HasComponent<Transform>(entity) ||
                 !EntityManager.HasComponent<PrefabRef>(entity))
             {

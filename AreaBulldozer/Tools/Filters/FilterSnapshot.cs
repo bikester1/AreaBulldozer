@@ -20,10 +20,12 @@ namespace AreaBulldozer.Tools
         public readonly bool DeleteSubElements;
         public readonly bool IncludeOverriddenVegetation;
         public readonly bool DeleteBuildings;
+        public readonly AreaBulldozerBuildingConditionFilter BuildingConditionFilter;
         public readonly bool DeleteCars;
         public readonly bool DeleteRoads;
         public readonly bool DeletePaths;
         public readonly bool DeleteRailways;
+        public readonly bool DeleteUtilities;
         public readonly bool DeleteSurfaces;
         public readonly bool DeleteStaticObjects;
 
@@ -61,6 +63,9 @@ namespace AreaBulldozer.Tools
 
             DeleteBuildings =
                 settings.DeleteBuildings;
+            BuildingConditionFilter = DeleteBuildings
+                ? settings.BuildingConditionFilter
+                : AreaBulldozerBuildingConditionFilter.All;
 
             DeleteCars = settings.DeleteCars;
 
@@ -72,6 +77,8 @@ namespace AreaBulldozer.Tools
 
             DeleteRailways =
                 settings.DeleteRailways;
+
+            DeleteUtilities = settings.DeleteUtilities;
 
             DeleteSurfaces =
                 settings.DeleteSurfaces;
@@ -128,6 +135,7 @@ namespace AreaBulldozer.Tools
             DeleteRoads ||
             DeletePaths ||
             DeleteRailways ||
+            DeleteUtilities ||
             DeleteSurfaces ||
             DeleteStaticObjects;
 
@@ -146,10 +154,12 @@ namespace AreaBulldozer.Tools
                 IncludeOverriddenVegetation ==
                     other.IncludeOverriddenVegetation &&
                 DeleteBuildings == other.DeleteBuildings &&
+                BuildingConditionFilter == other.BuildingConditionFilter &&
                 DeleteCars == other.DeleteCars &&
                 DeleteRoads == other.DeleteRoads &&
                 DeletePaths == other.DeletePaths &&
                 DeleteRailways == other.DeleteRailways &&
+                DeleteUtilities == other.DeleteUtilities &&
                 DeleteSurfaces == other.DeleteSurfaces &&
                 DeleteStaticObjects == other.DeleteStaticObjects &&
                 DeleteGeneralProps == other.DeleteGeneralProps &&
@@ -186,6 +196,8 @@ namespace AreaBulldozer.Tools
             hash |= DeleteRoads ? 1 << 2 : 0;
             hash |= DeletePaths ? 1 << 3 : 0;
             hash |= DeleteRailways ? 1 << 4 : 0;
+            hash |= DeleteUtilities ? 1 << 26 : 0;
+            hash |= ((int)BuildingConditionFilter & 3) << 28;
             hash |= DeleteSurfaces ? 1 << 5 : 0;
             hash |= DeleteStaticObjects ? 1 << 6 : 0;
             hash |= DeleteGeneralProps ? 1 << 7 : 0;

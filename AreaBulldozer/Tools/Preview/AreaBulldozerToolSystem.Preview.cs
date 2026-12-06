@@ -123,9 +123,10 @@ namespace AreaBulldozer.Tools
                 lineWidthChanged || polylineCurveModeChanged || polylineRoundingChanged ||
                 shapeChanged || filtersChanged;
 
-            // Cars can move and trees can change age even with a still cursor.
+            // Cars can move, trees age and buildings change state even with a still cursor.
             if (!selectionChanged && !filters.DeleteCars &&
-                filters.TreeAgeFilter == AreaBulldozerTreeAgeFilter.All)
+                filters.TreeAgeFilter == AreaBulldozerTreeAgeFilter.All &&
+                filters.BuildingConditionFilter == AreaBulldozerBuildingConditionFilter.All)
             {
                 return;
             }
@@ -186,6 +187,8 @@ namespace AreaBulldozer.Tools
         // Further segments of an already decided entity are skipped.
         private readonly HashSet<Entity> m_PreviewSegmentEntities = new();
 
+        private readonly HashSet<Entity> m_PreviewUtilityEdges = new();
+
         private void UpdateSelectionPreview(
             in FilterSnapshot filters)
         {
@@ -229,6 +232,7 @@ namespace AreaBulldozer.Tools
                             selectionCenter,
                             radius) ||
                         !IsEntityUsable(candidate.Entity) ||
+                        !MatchesBuildingConditionFilter(candidate.Entity, filters.BuildingConditionFilter) ||
                         (m_PendingDeletion != null &&
                          m_PendingDeletion.Contains(
                              candidate.Entity)))
@@ -258,7 +262,8 @@ namespace AreaBulldozer.Tools
                 }
                 else if (candidate.IsBuilding)
                 {
-                    if (!filters.DeleteBuildings)
+                    if (!filters.DeleteBuildings ||
+                        !MatchesBuildingConditionFilter(entity, filters.BuildingConditionFilter))
                     {
                         continue;
                     }
@@ -287,6 +292,13 @@ namespace AreaBulldozer.Tools
                 else if (candidate.IsRailway)
                 {
                     if (!filters.DeleteRailways)
+                    {
+                        continue;
+                    }
+                }
+                else if (candidate.IsUtility)
+                {
+                    if (!filters.DeleteUtilities)
                     {
                         continue;
                     }
@@ -380,6 +392,7 @@ namespace AreaBulldozer.Tools
                     !candidate.IsRoad &&
                     !candidate.IsPedestrianPath &&
                     !candidate.IsRailway &&
+                    !candidate.IsUtility &&
                     TryGetOwningRootBuilding(
                         entity,
                         out Entity owningBuilding) &&
@@ -398,6 +411,7 @@ namespace AreaBulldozer.Tools
                     !candidate.IsRoad &&
                     !candidate.IsPedestrianPath &&
                     !candidate.IsRailway &&
+                    !candidate.IsUtility &&
                     IsCandidateOwnedObjectProtected(
                         in candidate,
                         in filters))
@@ -439,6 +453,13 @@ namespace AreaBulldozer.Tools
                     continue;
                 }
 
+                if (candidate.IsUtility)
+                {
+                    m_PreviewUtilityEdges.Add(entity);
+                    AddNetworkPreviewParts(entity);
+                    continue;
+                }
+
                 if (candidate.IsAssetLane &&
                     (IsStandaloneAssetLane(entity) || IsAssetMarkerNetwork(entity)) &&
                     EntityManager.HasBuffer<Game.Net.SubLane>(entity))
@@ -457,6 +478,9 @@ namespace AreaBulldozer.Tools
                 AddEntityToNextPreview(entity);
             }
 
+            AddUtilityNodePreviews();
+            m_PreviewUtilityEdges.Clear();
+
             UpdateUndoPreviewCounts();
             int previewCount = m_NextHighlightedEntities.Count;
             ApplyPreviewHighlightDiff();
@@ -464,6 +488,87 @@ namespace AreaBulldozer.Tools
             m_PreviewSegmentEntities.Clear();
 
             PerfTrace.End(PerfTrace.PreviewUpdate, previewStart, previewCount);
+        }
+            // Wires are sub-lanes, poles are sub-objects or nodes; the edge itself has hardly any mesh.
+        private void AddNetworkPreviewParts(Entity entity)
+        {
+            AddEntityToNextPreview(entity);
+
+            if (EntityManager.HasBuffer<Game.Net.SubLane>(entity))
+            {
+                DynamicBuffer<Game.Net.SubLane> lanes = EntityManager.GetBuffer<Game.Net.SubLane>(entity, true);
+                for (int index = 0; index < lanes.Length; index++)
+                {
+                    Entity lane = lanes[index].m_SubLane;
+                    if (IsEntityUsable(lane, allowOverridden: true))
+                    {
+                        AddEntityToNextPreview(lane);
+                    }
+                }
+            }
+
+            if (EntityManager.HasBuffer<Game.Objects.SubObject>(entity))
+            {
+                DynamicBuffer<Game.Objects.SubObject> children =
+                    EntityManager.GetBuffer<Game.Objects.SubObject>(entity, true);
+                for (int index = 0; index < children.Length; index++)
+                {
+                    Entity child = children[index].m_SubObject;
+                    if (IsEntityUsable(child, allowOverridden: true))
+                    {
+                        AddEntityToNextPreview(child);
+                    }
+                }
+            }
+        }
+
+        private void AddUtilityNodePreviews()
+        {
+            foreach (Entity edge in m_PreviewUtilityEdges)
+            {
+                if (!EntityManager.HasComponent<Game.Net.Edge>(edge))
+                {
+                    continue;
+                }
+
+                Game.Net.Edge data = EntityManager.GetComponentData<Game.Net.Edge>(edge);
+                AddUtilityNodePreview(data.m_Start);
+                AddUtilityNodePreview(data.m_End);
+            }
+        }
+
+        // Only nodes the deletion removes: no other edge left, not owned by a building.
+        private void AddUtilityNodePreview(Entity node)
+        {
+            if (!IsEntityUsable(node, allowOverridden: true) ||
+                m_NextHighlightedEntities.Contains(node) ||
+                IsNodeOwnedByOtherObject(node))
+            {
+                return;
+            }
+
+            if (EntityManager.HasBuffer<Game.Net.ConnectedEdge>(node))
+            {
+                DynamicBuffer<Game.Net.ConnectedEdge> connected =
+                    EntityManager.GetBuffer<Game.Net.ConnectedEdge>(node, true);
+                for (int index = 0; index < connected.Length; index++)
+                {
+                    Entity other = connected[index].m_Edge;
+                    if (other == Entity.Null ||
+                        !EntityManager.Exists(other) ||
+                        EntityManager.HasComponent<Game.Common.Deleted>(other))
+                    {
+                        continue;
+                    }
+
+                    if (!m_PreviewUtilityEdges.Contains(other))
+                    {
+                        return;
+                    }
+                }
+            }
+
+            AddNetworkPreviewParts(node);
         }
     }
 }

@@ -42,6 +42,13 @@ namespace AreaBulldozer.Tools
                 UndergroundView = filter == AreaBulldozerHeightFilter.BelowGround;
             }
             requireUnderground = IsToolActive && UndergroundView;
+
+            // Underground lines are only drawn on request; hidden with the "above terrain" filter.
+            bool showUndergroundUtilities = IsToolActive &&
+                (Mod.Settings?.DeleteUtilities ?? false) &&
+                filter != AreaBulldozerHeightFilter.AboveGround;
+            requirePipelines = showUndergroundUtilities;
+            requireNet = showUndergroundUtilities ? kUtilityLayers : default;
         }
 
         private void PrepareHeightFilter()

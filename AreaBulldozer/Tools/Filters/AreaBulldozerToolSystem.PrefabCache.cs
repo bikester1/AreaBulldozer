@@ -28,7 +28,9 @@ namespace AreaBulldozer.Tools
             PedestrianPath = 1 << 6,
             RailwayTrack = 1 << 7,
             HasPrefabBase = 1 << 8,
-            PedestrianAccessLocation = 1 << 9
+            PedestrianAccessLocation = 1 << 9,
+            BuildingPrefab = 1 << 10,
+            NetPrefab = 1 << 11
         }
 
         private readonly Dictionary<Entity, PrefabTraits> m_PrefabTraitsCache = new();
@@ -84,6 +86,16 @@ namespace AreaBulldozer.Tools
                 if (prefabBase is StaticObjectPrefab && !(prefabBase is BuildingPrefab))
                 {
                     traits |= PrefabTraits.StaticObject;
+                }
+
+                if (prefabBase is BuildingPrefab)
+                {
+                    traits |= PrefabTraits.BuildingPrefab;
+                }
+
+                if (prefabBase is NetPrefab || prefabBase is RoadPrefab)
+                {
+                    traits |= PrefabTraits.NetPrefab;
                 }
 
                 if (IsPedestrianPathPrefab(prefabBase))

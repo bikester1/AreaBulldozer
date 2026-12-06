@@ -66,6 +66,8 @@ namespace AreaBulldozer.Tools
             HashSet<Entity> selectedAssetLanes = new();
             Dictionary<Entity, SpatialCandidate> undoTargets = new();
             HashSet<Entity> selectedNetworks = new();
+            // Endpoint nodes of these edges may belong to a building and must stay.
+            HashSet<Entity> edgesKeepingOwnedNodes = new();
 
             int vegetationCount = 0;
             int missingAssetCount = 0;
@@ -74,6 +76,7 @@ namespace AreaBulldozer.Tools
             int roadCount = 0;
             int pathCount = 0;
             int railwayCount = 0;
+            int utilityCount = 0;
             int surfaceCount = 0;
             int staticObjectCount = 0;
             int spawnLocationCount = 0;
@@ -132,6 +135,7 @@ namespace AreaBulldozer.Tools
                             selectionCenter,
                             radius) ||
                         !IsEntityUsable(candidate.Entity) ||
+                        !MatchesBuildingConditionFilter(candidate.Entity, filters.BuildingConditionFilter) ||
                         m_PendingDeletion.Contains(
                             candidate.Entity))
                     {
@@ -156,7 +160,8 @@ namespace AreaBulldozer.Tools
                 }
                 else if (candidate.IsBuilding)
                 {
-                    if (!filters.DeleteBuildings)
+                    if (!filters.DeleteBuildings ||
+                        !MatchesBuildingConditionFilter(candidate.Entity, filters.BuildingConditionFilter))
                     {
                         continue;
                     }
@@ -185,6 +190,13 @@ namespace AreaBulldozer.Tools
                 else if (candidate.IsRailway)
                 {
                     if (!filters.DeleteRailways)
+                    {
+                        continue;
+                    }
+                }
+                else if (candidate.IsUtility)
+                {
+                    if (!filters.DeleteUtilities)
                     {
                         continue;
                     }
@@ -281,6 +293,7 @@ namespace AreaBulldozer.Tools
                     !candidate.IsRoad &&
                     !candidate.IsPedestrianPath &&
                     !candidate.IsRailway &&
+                    !candidate.IsUtility &&
                     TryGetOwningRootBuilding(
                         entity,
                         out Entity owningBuilding) &&
@@ -299,6 +312,7 @@ namespace AreaBulldozer.Tools
                     !candidate.IsRoad &&
                     !candidate.IsPedestrianPath &&
                     !candidate.IsRailway &&
+                    !candidate.IsUtility &&
                     IsCandidateOwnedObjectProtected(
                         in candidate,
                         in filters))
@@ -374,6 +388,12 @@ namespace AreaBulldozer.Tools
                     networkEdgesToDelete.Add(entity);
                     selectedNetworks.Add(entity);
                 }
+                else if (candidate.IsUtility)
+                {
+                    utilityCount++;
+                    networkEdgesToDelete.Add(entity);
+                    edgesKeepingOwnedNodes.Add(entity);
+                }
                 else if (candidate.IsSurfaceArea)
                 {
                     surfaceCount++;
@@ -411,6 +431,7 @@ namespace AreaBulldozer.Tools
                     if (EntityManager.HasComponent<Edge>(entity))
                     {
                         networkEdgesToDelete.Add(entity);
+                        edgesKeepingOwnedNodes.Add(entity);
                         markerNetworkCount++;
                     }
                     else if (EntityManager.HasComponent<Lane>(entity))
@@ -629,7 +650,8 @@ namespace AreaBulldozer.Tools
                         deletedRoadNodes,
                         updatedRoadNodes,
                         updatedConnectedRoadEdges,
-                        commandBuffer);
+                        commandBuffer,
+                        keepOwnedNodes: edgesKeepingOwnedNodes.Contains(entity));
                 }
 
                 if (QueueDeletedComponent(entity, queuedDeletedEntities, commandBuffer))
@@ -674,6 +696,7 @@ namespace AreaBulldozer.Tools
                 $"roads: {roadCount}, " +
                 $"pedestrian paths: {pathCount}, " +
                 $"railway tracks: {railwayCount}, " +
+                $"power lines and pipes: {utilityCount}, " +
                 $"surfaces and spaces: {surfaceCount}, " +
                 $"static objects: {staticObjectCount} " +
                 $"(general props: {generalPropCount}, " +
@@ -701,7 +724,8 @@ namespace AreaBulldozer.Tools
             HashSet<Entity> deletedRoadNodes,
             HashSet<Entity> updatedRoadNodes,
             HashSet<Entity> updatedConnectedRoadEdges,
-            EntityCommandBuffer commandBuffer)
+            EntityCommandBuffer commandBuffer,
+            bool keepOwnedNodes = false)
         {
             if (roadEntity == Entity.Null ||
                 !EntityManager.Exists(roadEntity) ||
@@ -729,7 +753,8 @@ namespace AreaBulldozer.Tools
                 deletedRoadNodes,
                 updatedRoadNodes,
                 updatedConnectedRoadEdges,
-                commandBuffer);
+                commandBuffer,
+                keepOwnedNodes);
 
             QueueRoadEndpointDependencies(
                 roadEntity,
@@ -740,7 +765,8 @@ namespace AreaBulldozer.Tools
                 deletedRoadNodes,
                 updatedRoadNodes,
                 updatedConnectedRoadEdges,
-                commandBuffer);
+                commandBuffer,
+                keepOwnedNodes);
         }
         private void QueueRoadAggregateUpdate(
             Entity roadEntity,
@@ -780,7 +806,8 @@ namespace AreaBulldozer.Tools
             HashSet<Entity> deletedRoadNodes,
             HashSet<Entity> updatedRoadNodes,
             HashSet<Entity> updatedConnectedRoadEdges,
-            EntityCommandBuffer commandBuffer)
+            EntityCommandBuffer commandBuffer,
+            bool keepOwnedNodes)
         {
             if (nodeEntity == Entity.Null ||
                 !EntityManager.Exists(nodeEntity))
@@ -860,7 +887,9 @@ namespace AreaBulldozer.Tools
                 }
             }
 
-            if (remainingConnectedEdges == 0)
+            // Building connection nodes belong to the building.
+            if (remainingConnectedEdges == 0 &&
+                !(keepOwnedNodes && IsNodeOwnedByOtherObject(nodeEntity)))
             {
                 int deletedCountBefore =
                     queuedDeletedEntities.Count;
@@ -886,6 +915,22 @@ namespace AreaBulldozer.Tools
                 queuedDeletedEntities,
                 updatedRoadNodes,
                 commandBuffer);
+        }
+
+        private bool IsNodeOwnedByOtherObject(Entity nodeEntity)
+        {
+            if (!EntityManager.HasComponent<Owner>(nodeEntity))
+            {
+                return false;
+            }
+
+            // An owner that is deleted in the same action removes its nodes itself.
+            Entity owner = EntityManager.GetComponentData<Owner>(nodeEntity).m_Owner;
+            return owner != Entity.Null &&
+                EntityManager.Exists(owner) &&
+                !EntityManager.HasComponent<Deleted>(owner) &&
+                !EntityManager.HasComponent<Aggregate>(owner) &&
+                (m_PendingDeletion == null || !m_PendingDeletion.Contains(owner));
         }
 
         private void QueueRoadNodeUpdate(

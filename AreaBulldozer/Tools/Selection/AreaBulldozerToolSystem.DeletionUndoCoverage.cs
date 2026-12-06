@@ -27,6 +27,7 @@ namespace AreaBulldozer.Tools
                 case SpatialCandidateKind.Road:
                 case SpatialCandidateKind.PedestrianPath:
                 case SpatialCandidateKind.Railway:
+                case SpatialCandidateKind.Utility:
                     return TryRecordNetworkForUndo(entity, record);
                 case SpatialCandidateKind.Building:
                     return TryRecordBuildingForUndo(entity, record);
@@ -85,7 +86,7 @@ namespace AreaBulldozer.Tools
                 if ((target.Value.IsAssetLane || (target.Value.IsSubElement && target.Value.IsSegment)) &&
                     TryGetOwnedAssetLaneEdge(target.Key, out Entity edge) &&
                     m_PreviewUndoTargets.TryGetValue(edge, out SpatialCandidate owner) &&
-                    (owner.IsRoad || owner.IsPedestrianPath || owner.IsRailway ||
+                    (owner.IsRoad || owner.IsPedestrianPath || owner.IsRailway || owner.IsUtility ||
                      ((owner.IsAssetLane || owner.IsSubElement) && EntityManager.HasComponent<Edge>(edge))))
                 {
                     continue;

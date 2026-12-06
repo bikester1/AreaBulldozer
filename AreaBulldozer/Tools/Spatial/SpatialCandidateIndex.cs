@@ -33,6 +33,18 @@ namespace AreaBulldozer.Tools
         public int CellCount =>
             m_Buckets.Count;
 
+        // Diagnostics only; a multi-cell segment counts once per cell.
+        public int CountStoredCandidates()
+        {
+            int count = 0;
+            foreach (List<SpatialCandidate> bucket in m_Buckets.Values)
+            {
+                count += bucket.Count;
+            }
+
+            return count;
+        }
+
         public void Clear()
         {
             foreach (
@@ -273,7 +285,10 @@ namespace AreaBulldozer.Tools
                 m_CellSize);
         }
 
-        private static long GetCellKey(
+        public int2 GetCell(float2 position) =>
+            new(GetCellCoordinate(position.x), GetCellCoordinate(position.y));
+
+        internal static long GetCellKey(
             int cellX,
             int cellZ)
         {

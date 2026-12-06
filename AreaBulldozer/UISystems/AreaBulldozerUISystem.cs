@@ -260,6 +260,13 @@ namespace AreaBulldozer.UISystems
                 AreaBulldozerUIBindingConstants.DeleteRailways,
                 () => Mod.Settings?.DeleteRailways ?? false);
             AddBooleanValueBinding(
+                AreaBulldozerUIBindingConstants.DeleteUtilities,
+                () => Mod.Settings?.DeleteUtilities ?? false);
+            AddUpdateBinding(new GetterValueBinding<int>(
+                group,
+                AreaBulldozerUIBindingConstants.BuildingConditionFilter,
+                () => (int)(Mod.Settings?.BuildingConditionFilter ?? AreaBulldozerBuildingConditionFilter.All)));
+            AddBooleanValueBinding(
                 AreaBulldozerUIBindingConstants.DeleteSurfaces,
                 () => Mod.Settings?.DeleteSurfaces ?? false);
             AddBooleanValueBinding(
@@ -553,6 +560,17 @@ namespace AreaBulldozer.UISystems
             AddBooleanSettingTrigger(
                 AreaBulldozerUIBindingConstants.SetDeleteRailways,
                 (setting, value) => setting.DeleteRailways = value);
+            AddBooleanSettingTrigger(
+                AreaBulldozerUIBindingConstants.SetDeleteUtilities,
+                (setting, value) => setting.DeleteUtilities = value);
+            AddBinding(new TriggerBinding<int>(
+                group,
+                AreaBulldozerUIBindingConstants.SetBuildingConditionFilter,
+                value => ChangeSetting(setting => setting.BuildingConditionFilter =
+                    (AreaBulldozerBuildingConditionFilter)math.clamp(
+                        value,
+                        (int)AreaBulldozerBuildingConditionFilter.All,
+                        (int)AreaBulldozerBuildingConditionFilter.Condemned))));
             AddBooleanSettingTrigger(
                 AreaBulldozerUIBindingConstants.SetDeleteSurfaces,
                 (setting, value) => setting.DeleteSurfaces = value);

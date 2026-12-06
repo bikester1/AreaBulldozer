@@ -52,6 +52,8 @@ namespace AreaBulldozer.UISystems
         public const string DeleteRoads = "deleteRoads";
         public const string DeletePaths = "deletePaths";
         public const string DeleteRailways = "deleteRailways";
+        public const string DeleteUtilities = "deleteUtilities";
+        public const string BuildingConditionFilter = "buildingConditionFilter";
         public const string DeleteSurfaces = "deleteSurfaces";
         public const string DeleteStaticObjects = "deleteStaticObjects";
 
@@ -107,6 +109,8 @@ namespace AreaBulldozer.UISystems
         public const string SetDeleteRoads = "setDeleteRoads";
         public const string SetDeletePaths = "setDeletePaths";
         public const string SetDeleteRailways = "setDeleteRailways";
+        public const string SetDeleteUtilities = "setDeleteUtilities";
+        public const string SetBuildingConditionFilter = "setBuildingConditionFilter";
         public const string SetDeleteSurfaces = "setDeleteSurfaces";
         public const string SetDeleteStaticObjects = "setDeleteStaticObjects";
 

@@ -83,6 +83,7 @@ namespace AreaBulldozer.Tools
             m_SpatialRejectedRailwayPrefabSamples =
                 new();
 
+            InitializeSpatialCurveSources();
             ResetSpatialIndexCounters();
             m_SpatialIndexReady = false;
         }
@@ -92,8 +93,29 @@ namespace AreaBulldozer.Tools
             ClearSpatialIndex();
 
             m_SpatialIndex = null;
+            m_NetworkEdgeSource = null;
+            m_SubElementCurveSource = null;
             m_SpatialRejectedPathPrefabSamples = null;
             m_SpatialRejectedRailwayPrefabSamples = null;
+        }
+
+        // New containers: Clear() keeps capacity and pooled buckets allocated.
+        private void ReleaseSpatialIndexMemory()
+        {
+            ClearSpatialIndex();
+            m_SpatialIndex = null;
+            m_NetworkEdgeSource = null;
+            m_SubElementCurveSource = null;
+            m_SpatialLayers = null;
+            m_VegetationLayer = null;
+            m_BuildingLayer = null;
+            m_StaticObjectLayer = null;
+            m_SpawnLocationLayer = null;
+            m_MissingAssetLayer = null;
+            m_SubElementLayer = null;
+
+            InitializeSpatialIndex();
+            InitializeSpatialLayers();
         }
 
         private void MarkSpatialIndexStale()
@@ -114,6 +136,8 @@ namespace AreaBulldozer.Tools
                 InitializeSpatialLayers();
             }
 
+            long memoryBefore = BeginSpatialMemoryMeasurement();
+
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             long rebuildStart = PerfTrace.Begin();
 
@@ -127,6 +151,11 @@ namespace AreaBulldozer.Tools
 
             BuildMainSpatialIndex();
             BuildSpatialLayers();
+
+            if (Mod.Settings?.PrebuildIndexOnLoad ?? false)
+            {
+                PrebuildInactiveSpatialParts();
+            }
 
             if (m_SpatialMissingAssetsEnabled)
             {
@@ -143,8 +172,9 @@ namespace AreaBulldozer.Tools
 
             stopwatch.Stop();
             int totalObjectCount = m_SpatialIndexedObjectCount + SpatialLayerObjectCount;
-            int totalCellCount = m_SpatialIndex.CellCount + SpatialLayerCellCount;
+            int totalCellCount = m_SpatialIndex.CellCount + SpatialCurveCellCount + SpatialLayerCellCount;
             PerfTrace.End(PerfTrace.SpatialRebuild, rebuildStart, totalObjectCount);
+            EndSpatialMemoryMeasurement(memoryBefore, stopwatch.ElapsedMilliseconds);
 
             if (!Mod.DiagnosticLoggingEnabled)
             {
@@ -236,6 +266,52 @@ namespace AreaBulldozer.Tools
             }
         }
 
+        // Setting "prepare index while loading": builds everything, including parts of disabled filters.
+        private void PrebuildSpatialIndexAfterLoad()
+        {
+            if (!(Mod.Settings?.PrebuildIndexOnLoad ?? false))
+            {
+                return;
+            }
+
+            try
+            {
+                RebuildSpatialIndex();
+                Mod.LogDiagnosticInfo("Spatial preview index prepared while loading.");
+            }
+            catch (System.Exception exception)
+            {
+                ClearSpatialIndex();
+                SafeLogWarn(
+                    "Area Bulldozer: preparing the index while loading failed; " +
+                    "it is built on first use instead. " + exception.Message);
+            }
+        }
+
+        // Later activation only catches up with changes.
+        private void PrebuildInactiveSpatialParts()
+        {
+            PrebuildInactiveSpatialLayer(m_VegetationLayer);
+            PrebuildInactiveSpatialLayer(m_SubElementLayer);
+
+            if (!m_SpatialSubElementsEnabled)
+            {
+                UpdateSubElementCurveSource();
+            }
+        }
+
+        private void PrebuildInactiveSpatialLayer(SpatialChunkLayer layer)
+        {
+            if (layer == null || layer.Active || layer.Built)
+            {
+                return;
+            }
+
+            layer.Clear();
+            SyncSpatialLayer(layer, fullBuild: true);
+            layer.Built = true;
+        }
+
         private bool m_SpatialMissingAssetsEnabled;
         private bool m_SpatialSubElementsEnabled;
         private bool NeedsAssetVegetationIndex =>
@@ -309,7 +385,10 @@ namespace AreaBulldozer.Tools
 
         private void BuildSpatialNetworkPart()
         {
-            AddNetworkEdgesToSpatialIndex();
+            m_SpatialCurveReclassified = 0;
+
+            // Edges and sub-element curves update incrementally (SpatialCurveSources.cs).
+            UpdateNetworkEdgeSource();
             AddSurfaceAreasToSpatialIndex();
 
             if (m_SpatialAssetLanesEnabled)
@@ -320,8 +399,11 @@ namespace AreaBulldozer.Tools
             // Needs m_SpatialLinkedProps: the sub-object part is built first.
             if (m_SpatialSubElementsEnabled)
             {
-                AddSubElementsToSpatialIndex();
+                UpdateSubElementCurveSource();
+                AddLinkedPropSubElementsToSpatialIndex();
             }
+
+            m_SpatialIndexedObjectCount += SpatialCurveObjectCount;
         }
 
         private void RebuildSpatialNetworkPart()
@@ -332,7 +414,7 @@ namespace AreaBulldozer.Tools
             ResetMainSpatialCounters();
             BuildSpatialNetworkPart();
 
-            PerfTrace.End(PerfTrace.SpatialNetworkPart, partStart, m_SpatialIndexedObjectCount);
+            PerfTrace.End(PerfTrace.SpatialNetworkPart, partStart, m_SpatialCurveReclassified);
         }
 
         private void RebuildSpatialSubObjectPart()
@@ -405,7 +487,9 @@ namespace AreaBulldozer.Tools
                     $"{m_SpatialIndexedObjectCount + SpatialLayerObjectCount} objects, " +
                     $"{stopwatch.ElapsedMilliseconds} ms" +
                     (rebuildSubObjects ? ", sub-object links rebuilt" : string.Empty) +
-                    (rebuildNetworks ? ", roads/paths/areas rebuilt" : string.Empty) +
+                    (rebuildNetworks
+                        ? $", roads/paths/areas updated ({m_SpatialCurveReclassified} curves reclassified)"
+                        : string.Empty) +
                     ".");
             }
         }
@@ -491,6 +575,7 @@ namespace AreaBulldozer.Tools
         private void ClearSpatialIndex()
         {
             m_SpatialIndex?.Clear();
+            ClearSpatialCurveSources();
             ClearSpatialLayers();
             m_SpatialAssetVegetation.Clear();
             m_SpatialLinkedProps.Clear();
@@ -606,118 +691,113 @@ namespace AreaBulldozer.Tools
             }
         }
 
-        private void AddNetworkEdgesToSpatialIndex()
+        // One edge; the loop is in UpdateNetworkEdgeSource.
+        private void ClassifyNetworkEdge(Entity entity)
         {
-            NativeArray<Entity> netEdges =
-                m_NetEdgeQuery.ToEntityArray(
-                    Allocator.Temp);
-
-            m_SpatialRoadQueryCount = netEdges.Length;
-            m_SpatialPathQueryCount = netEdges.Length;
-            m_SpatialRailwayQueryCount = netEdges.Length;
-
-            try
+            if (!IsEntityUsable(entity, allowOverridden: true) ||
+                (m_PendingDeletion != null &&
+                 m_PendingDeletion.Contains(entity)))
             {
-                foreach (Entity entity in netEdges)
+                return;
+            }
+
+            bool overridden = EntityManager.HasComponent<Overridden>(entity);
+            bool isMainRoad = !overridden && IsMainRoadEdgeEntity(entity);
+
+            if (!overridden)
+            {
+                if (isMainRoad)
                 {
-                    if (!IsEntityUsable(entity, allowOverridden: true) ||
-                        (m_PendingDeletion != null &&
-                         m_PendingDeletion.Contains(entity)))
-                    {
-                        continue;
-                    }
-
-                    bool overridden = EntityManager.HasComponent<Overridden>(entity);
-                    bool isMainRoad = !overridden && IsMainRoadEdgeEntity(entity);
-
-                    if (!overridden)
-                    {
-                        if (isMainRoad)
-                        {
-                            if (TryGetNetworkEndpointPositions(
-                                    entity,
-                                    out float3 roadStart,
-                                    out float3 roadEnd))
-                            {
-                                AddNetworkCurveToSpatialIndex(entity, SpatialCandidateKind.Road,
-                                    roadStart, roadEnd);
-                            }
-                            else
-                            {
-                                m_SpatialRoadEndpointFailureCount++;
-                            }
-                        }
-                        else
-                        {
-                            m_SpatialRejectedRoadOwnerCount++;
-                        }
-                    }
-
-                    if (overridden && !m_SpatialAssetLanesEnabled)
-                    {
-                        continue;
-                    }
-
-                    if (IsAssetMarkerNetwork(entity))
-                    {
-                        if (m_SpatialAssetLanesEnabled)
-                        {
-                            AddAssetLaneCurveToSpatialIndex(entity);
-                        }
-
-                        continue;
-                    }
-
-                    if (overridden || isMainRoad)
-                    {
-                        continue;
-                    }
-
-                    bool isPedestrianPath =
-                        IsMainPedestrianPathEdgeEntity(entity);
-
-                    bool isRailway =
-                        !isPedestrianPath &&
-                        IsMainRailwayEdgeEntity(entity);
-
-                    if (!isPedestrianPath &&
-                        !isRailway)
-                    {
-                        m_SpatialRejectedPathCount++;
-                        m_SpatialRejectedRailwayCount++;
-
-                        AddRejectedPathPrefabSample(entity);
-                        AddRejectedRailwayPrefabSample(entity);
-
-                        continue;
-                    }
-
-                    if (!TryGetNetworkEndpointPositions(
+                    if (TryGetNetworkEndpointPositions(
                             entity,
-                            out float3 startPosition,
-                            out float3 endPosition))
+                            out float3 roadStart,
+                            out float3 roadEnd))
                     {
-                        if (isPedestrianPath)
-                        {
-                            m_SpatialPathEndpointFailureCount++;
-                        }
-                        else
-                        {
-                            m_SpatialRailwayEndpointFailureCount++;
-                        }
-
-                        continue;
+                        AddNetworkCurveToSpatialIndex(entity, SpatialCandidateKind.Road,
+                            roadStart, roadEnd);
                     }
-
-                    AddNetworkCurveToSpatialIndex(entity,
-                        isPedestrianPath ? SpatialCandidateKind.PedestrianPath : SpatialCandidateKind.Railway,
-                        startPosition, endPosition);
+                    else
+                    {
+                        m_SpatialRoadEndpointFailureCount++;
+                    }
+                }
+                else
+                {
+                    m_SpatialRejectedRoadOwnerCount++;
                 }
             }
-            finally
+
+            if (overridden && !m_SpatialAssetLanesEnabled)
             {
-                netEdges.Dispose();
+                return;
             }
+
+            if (IsAssetMarkerNetwork(entity))
+            {
+                if (m_SpatialAssetLanesEnabled)
+                {
+                    AddAssetLaneCurveToSpatialIndex(entity);
+                }
+
+                return;
+            }
+
+            if (overridden || isMainRoad)
+            {
+                return;
+            }
+
+            bool isPedestrianPath =
+                IsMainPedestrianPathEdgeEntity(entity);
+
+            bool isRailway =
+                !isPedestrianPath &&
+                IsMainRailwayEdgeEntity(entity);
+
+            if (!isPedestrianPath &&
+                !isRailway &&
+                IsMainUtilityEdgeEntity(entity))
+            {
+                if (TryGetNetworkEndpointPositions(entity, out float3 utilityStart, out float3 utilityEnd))
+                {
+                    AddNetworkCurveToSpatialIndex(entity, SpatialCandidateKind.Utility, utilityStart, utilityEnd);
+                }
+
+                return;
+            }
+
+            if (!isPedestrianPath &&
+                !isRailway)
+            {
+                m_SpatialRejectedPathCount++;
+                m_SpatialRejectedRailwayCount++;
+
+                AddRejectedPathPrefabSample(entity);
+                AddRejectedRailwayPrefabSample(entity);
+
+                return;
+            }
+
+            if (!TryGetNetworkEndpointPositions(
+                    entity,
+                    out float3 startPosition,
+                    out float3 endPosition))
+            {
+                if (isPedestrianPath)
+                {
+                    m_SpatialPathEndpointFailureCount++;
+                }
+                else
+                {
+                    m_SpatialRailwayEndpointFailureCount++;
+                }
+
+                return;
+            }
+
+            AddNetworkCurveToSpatialIndex(entity,
+                isPedestrianPath ? SpatialCandidateKind.PedestrianPath : SpatialCandidateKind.Railway,
+                startPosition, endPosition);
         }
 
         private void AddNetworkCurveToSpatialIndex(
@@ -752,7 +832,7 @@ namespace AreaBulldozer.Tools
                 }
                 else
                 {
-                    m_SpatialIndex.Add(candidate);
+                    AddMainIndexCandidate(candidate);
                 }
                 start = end;
             }
@@ -1166,7 +1246,7 @@ namespace AreaBulldozer.Tools
             for (int i = 1; i <= segments; i++)
             {
                 float2 end = MathUtils.Position(curve.m_Bezier, (float)i / segments).xz;
-                m_SpatialIndex.Add(new SpatialCandidate(entity, start, end,
+                AddMainIndexCandidate(new SpatialCandidate(entity, start, end,
                     SpatialCandidateKind.AssetLane, StaticObjectCategory.None, true));
                 start = end;
             }
@@ -1229,7 +1309,7 @@ namespace AreaBulldozer.Tools
         private void AddSpatialCandidate(
             in SpatialCandidate candidate)
         {
-            m_SpatialIndex.Add(
+            AddMainIndexCandidate(
                 candidate);
 
             m_SpatialIndexedObjectCount++;
@@ -1293,6 +1373,7 @@ namespace AreaBulldozer.Tools
             List<SpatialCandidate> candidates = m_SpatialQueryResult;
             candidates.Clear();
             m_SpatialIndex.AppendQuery(center, radius, candidates);
+            AppendSpatialCurveCandidates(center, radius, candidates);
             AppendSpatialLayerCandidates(center, radius, candidates);
             if (Mod.Settings?.DeleteCars ?? false)
             {

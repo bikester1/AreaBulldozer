@@ -17,7 +17,9 @@ namespace AreaBulldozer.Tools
         StaticObject,
         SpawnLocation,
         AssetLane,
-        SubElement
+        SubElement,
+        // Keep at the end: the UI maps undo kinds by bit position.
+        Utility
     }
 
     internal readonly struct SpatialCandidate
@@ -118,5 +120,8 @@ namespace AreaBulldozer.Tools
 
         public bool IsAssetLane =>
             Kind == SpatialCandidateKind.AssetLane;
+
+        public bool IsUtility =>
+            Kind == SpatialCandidateKind.Utility;
     }
 }

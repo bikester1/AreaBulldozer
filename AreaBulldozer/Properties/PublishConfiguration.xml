@@ -16,136 +16,135 @@
 	Long description.
 	Supports a limited Markdown subset.
 	-->
-	<LongDescription>
-		**Area Bulldozer** adds a flexible area deletion tool
+	<LongDescription>**Area Bulldozer** adds a flexible area deletion tool
 
 
-		**Selection shapes**
+**Selection shapes**
 
-		- Circle - adjustable radius around the cursor
-		- Square - adjustable size and free rotation
-		- Equilateral triangle - adjustable size and free rotation
-		- Multi-point line - corridor selection using 2 to 25 points
-		- Freeform area - custom polygon selection using an unlimited number of points
+- Circle - adjustable radius around the cursor
+- Square - adjustable size and free rotation
+- Equilateral triangle - adjustable size and free rotation
+- Multi-point line - corridor selection using 2 to 25 points
+- Freeform area - custom polygon selection using an unlimited number of points
 
-		The multi-point line also replaces the former dedicated line mode: simply use two points for a straight corridor. Additional points allow angled or complex deletion paths.
-		The freeform area allows you to create custom deletion zones of almost any shape. Place as many corner points as needed and close the polygon by clicking the first point or by double-clicking.
-
-
-		**Features**
-
-		- Live preview of the selected area
-		- Adjustable selection size and corridor width
-		- Rotation for square and triangle selections
-		- Multi-point corridors with up to 25 points
-		- Optional launcher button in the universal mod menu
-		- Color editor options for customizing selection shapes and preview
-		- Configurable keyboard shortcut
-		- All ingame languages are supported. The interface follows the game's language setting
-		- Undo: Restore supported objects removed in the last bulldoze action.
-		- Optional Filter profiles for saving and loading object filter combinations
-		- Ingame UI options panel
+The multi-point line also replaces the former dedicated line mode: simply use two points for a straight corridor. Additional points allow angled or complex deletion paths.
+The freeform area allows you to create custom deletion zones of almost any shape. Place as many corner points as needed and close the polygon by clicking the first point or by double-clicking.
 
 
-		**Object filters**
+**Features**
 
-		The following object categories can be enabled or disabled individually:
-
-		- Vegetation (incl. protect asset vegetation toggle)
-		- Buildings
-		- Roads
-		- Pedestrian paths
-		- Railway tracks
-		- Surfaces and areas
-		- Props and markers
-		- Missing Assets
-		- Vehicles (moving and parked road vehicles) (automatically paused while the tool is active)
-		- Eyedropper filter for selecting specific asset types with asset list, individual removal and clear-list button
-		- Sub-elements filter for removing props, vegetation, fences, and paths that belong to buildings or other assets
+- Live preview of the selected area
+- Adjustable selection size and corridor width
+- Rotation for square and triangle selections
+- Multi-point corridors with up to 25 points
+- Optional launcher button in the universal mod menu
+- Color editor options for customizing selection shapes and preview
+- Configurable keyboard shortcut
+- All ingame languages are supported. The interface follows the game's language setting
+- Undo: Restore supported objects removed in the last bulldoze action.
+- Optional Filter profiles for saving and loading object filter combinations
+- Ingame UI options panel
 
 
-		Additional filters are available for:
+**Object filters**
 
-		- General props
-		- Streetlights
-		- Trash containers and quantity objects
-		- Advertising and branding objects
-		- Activity locations
-		- Spawn locations
-		- Asset lanes and sublanes
-		- Height filters: All Heights, Above / On Terrain, and Below Terrain.
-		- Tree Age Filter — Remove saplings, young, mature, or old trees from the selected area
+The following object categories can be enabled or disabled individually:
 
-
-		**Filter profiles and Undo**
-
-		The Filter profile menu above the object filters contains built-in presets and custom profiles. Save the current combination as a new profile, or update, rename, or delete a custom profile. Profiles store object filters, the tree age and height filters, and object protection options. Loading a profile refreshes the selection without bulldozing it.
-
-		The Undo arrow restores supported objects from the last deletion, including a continuous brush stroke. Freestanding vegetation and supported vegetation attached to surviving assets are restored. Standalone buildings are rebuilt from their original prefabs at their former position and rotation. The game regenerates their default lot elements. Previous residents, companies, and manually added upgrades are outside the scope of building Undo. Construction completes while the simulation is running.
+- Vegetation (incl. protect asset vegetation toggle)
+- Buildings incl. condition filter for all buildings, Abandoned, Destroyed (including burned down) and Condemned.
+- Roads
+- Pedestrian paths
+- Railway tracks
+- Surfaces and areas
+- Props and markers
+- Missing Assets
+- Vehicles (moving and parked road vehicles) (automatically paused while the tool is active)
+- Eyedropper filter for selecting specific asset types with asset list, individual removal and clear-list button
+- Sub-elements filter for removing props, vegetation, fences, and paths that belong to buildings or other assets
+- Utilities filter for removing standalone power lines and water, sewage and stormwater pipes
 
 
-		**Compatibility**
+Additional filters are available for:
 
-		The Anarchy button uses the original Anarchy icon from Unified Icon Library when the library is available. Unified Icon Library is optional and is not required to use Area Bulldozer. If the library is not installed or the icon cannot be loaded, Area Bulldozer automatically displays its built-in fallback icon. The Anarchy function remains fully available in either case.
-
-
-		**Marker visibility**
-
-		Activity locations, spawn locations and other normally hidden markers can be highlighted while using the tool.
-		An optional background-darkening effect can improve marker visibility. The darkening strength can be configured in the mod options.
-
-		**Safety options**
-
-		Area Bulldozer includes additional safety settings for potentially sensitive objects:
-
-		- Include or exclude building sub-objects
-		- Include or exclude network sub-objects
-		- Protect objects assigned to another owner
-		- Require confirmation for large selections
-		- Configure the large-selection confirmation threshold
-
-		Large selections are shown in yellow and require a second confirmation click when the configured threshold is reached.
-
-		**How to use**
-
-		1. Activate Area Bulldozer using the launcher button, the normal Bulldozer integration, the universal mod menu or the configured keyboard shortcut.
-		2. Select Circle, Square, Triangle or Multi-point line.
-		3. Adjust the selection size or corridor width.
-		4. For Square and Triangle, rotate with the interface or by holding the right mouse button and moving the mouse horizontally.
-		5. Enable the object filters you want to use.
-		6. For Circle, Square and Triangle, hold or click the left mouse button to delete selected objects.
-		7. For Multi-point line, left click to place points, double-click to finish and delete, right click to remove the last point, and press Esc to cancel the complete selection.
-		8. For Freeform area, left click to place points, right-click removes the last polygon point, while Esc cancels the current selection. Self-intersecting polygon edges are automatically prevented to keep the selection valid.
-
-		The floating launcher button can optionally be moved by holding Ctrl and the left mouse button. Release the mouse button to save its new position.
+- General props
+- Streetlights
+- Trash containers and quantity objects
+- Advertising and branding objects
+- Activity locations
+- Spawn locations
+- Asset lanes and sublanes
+- Height filters: All Heights, Above / On Terrain, and Below Terrain.
+- Tree Age Filter — Remove saplings, young, mature, or old trees from the selected area
 
 
-		**Credits and inspiration**
+**Filter profiles and Undo**
 
-		Area Bulldozer was inspired by the work of other Cities: Skylines II mod developers, especially:
+The Filter profile menu above the object filters contains built-in presets and custom profiles. Save the current combination as a new profile, or update, rename, or delete a custom profile. Profiles store object filters, the tree age and height filters, and object protection options. Loading a profile refreshes the selection without bulldozing it.
 
-		- Better Bulldozer by yenyang
-		- Radius Delete Mod by gnznroses
-
-		Special thanks to both developers for their work and their contributions to the Cities: Skylines II modding community.
-
-		Area Bulldozer is an independent implementation and is not officially affiliated with these mods or their developers.
+The Undo arrow restores supported objects from the last deletion, including a continuous brush stroke. Freestanding vegetation and supported vegetation attached to surviving assets are restored. Standalone buildings are rebuilt from their original prefabs at their former position and rotation. The game regenerates their default lot elements. Previous residents, companies, and manually added upgrades are outside the scope of building Undo. Construction completes while the simulation is running.
 
 
-		**Transparency note**
+**Compatibility**
 
-		- Some parts of the code are built with AI assistance.
-		- Some parts of the UI elements were built entirely with AI assistance, and I also rely on AI for debugging and troubleshooting.
+The Anarchy button uses the original Anarchy icon from Unified Icon Library when the library is available. Unified Icon Library is optional and is not required to use Area Bulldozer. If the library is not installed or the icon cannot be loaded, Area Bulldozer automatically displays its built-in fallback icon. The Anarchy function remains fully available in either case.
 
-		**Feedback and bug reports**
 
-		When reporting a problem, please include:
+**Marker visibility**
 
-		- A detailed description of what happened
-		- The selected object filters
-		- The selected safety settings
-		- Diagnostic log output when available
-	</LongDescription>
+Activity locations, spawn locations and other normally hidden markers can be highlighted while using the tool.
+An optional background-darkening effect can improve marker visibility. The darkening strength can be configured in the mod options.
+
+**Safety options**
+
+Area Bulldozer includes additional safety settings for potentially sensitive objects:
+
+- Include or exclude building sub-objects
+- Include or exclude network sub-objects
+- Protect objects assigned to another owner
+- Require confirmation for large selections
+- Configure the large-selection confirmation threshold
+
+Large selections are shown in yellow and require a second confirmation click when the configured threshold is reached.
+
+**How to use**
+
+1. Activate Area Bulldozer using the launcher button, the normal Bulldozer integration, the universal mod menu or the configured keyboard shortcut.
+2. Select Circle, Square, Triangle or Multi-point line.
+3. Adjust the selection size or corridor width.
+4. For Square and Triangle, rotate with the interface or by holding the right mouse button and moving the mouse horizontally.
+5. Enable the object filters you want to use.
+6. For Circle, Square and Triangle, hold or click the left mouse button to delete selected objects.
+7. For Multi-point line, left click to place points, double-click to finish and delete, right click to remove the last point, and press Esc to cancel the complete selection.
+8. For Freeform area, left click to place points, right-click removes the last polygon point, while Esc cancels the current selection. Self-intersecting polygon edges are automatically prevented to keep the selection valid.
+
+The floating launcher button can optionally be moved by holding Ctrl and the left mouse button. Release the mouse button to save its new position.
+
+
+**Credits and inspiration**
+
+Area Bulldozer was inspired by the work of other Cities: Skylines II mod developers, especially:
+
+- Better Bulldozer by yenyang
+- Radius Delete Mod by gnznroses
+
+Special thanks to both developers for their work and their contributions to the Cities: Skylines II modding community.
+
+Area Bulldozer is an independent implementation and is not officially affiliated with these mods or their developers.
+
+
+**Transparency note**
+
+- Some parts of the code are built with AI assistance.
+- Some parts of the UI elements were built entirely with AI assistance, and I also rely on AI for debugging and troubleshooting.
+
+**Feedback and bug reports**
+
+When reporting a problem, please include:
+
+- A detailed description of what happened
+- The selected object filters
+- The selected safety settings
+- Diagnostic log output when available</LongDescription>
 
 	<!-- Thumbnail -->
 	<Thumbnail Value="Properties/Thumbnail.jpg" />
@@ -167,7 +166,7 @@
 	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-area-bulldozer-area-deletion-tool-with-object-filters.1937211/" />
 
 	<!-- Mod version -->
-	<ModVersion Value="2.3.2" />
+	<ModVersion Value="2.4.0" />
 
 	<!--
 	Recommended game version.
@@ -195,11 +194,13 @@
 	Modern Architecture
 	-->
 
-	<ChangeLog>
-		Latest changes
+	<ChangeLog>Latest changes
 
-		- update for patch 1.7.0f
-	</ChangeLog>
+- utilities filter: delete standalone power lines and water, sewage and stormwater pipes.
+- building condition filter: all buildings, Abandoned, Destroyed (including burned down) and Condemned.
+- new option "Prepare search index while loading" (enabled by default): the tool's search index is built during the loading screen, so opening the tool and enabling filters for the first time no longer stutters.
+- background performance improvements and optimizations.
+- fixed crash when deleting many objects</ChangeLog>
 
 	<!--Optional external links for your own mod.-->
 	<ExternalLink Type="github" Url="https://github.com/franky0078/AreaBulldozer" />

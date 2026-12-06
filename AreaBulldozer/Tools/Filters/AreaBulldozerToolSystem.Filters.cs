@@ -210,10 +210,9 @@ namespace AreaBulldozer.Tools
                 return true;
             }
 
-            return TryGetPrefabBase(
-                       entity,
-                       out PrefabBase prefabBase) &&
-                   prefabBase is BuildingPrefab;
+            // Cached per prefab.
+            return TryGetExistingPrefab(entity, out Entity prefab) &&
+                   HasPrefabTrait(prefab, PrefabTraits.BuildingPrefab);
         }
 
         private bool IsRootBuildingEntity(
@@ -295,11 +294,8 @@ namespace AreaBulldozer.Tools
                 return true;
             }
 
-            return TryGetPrefabBase(
-                       entity,
-                       out PrefabBase prefabBase) &&
-                   (prefabBase is NetPrefab ||
-                    prefabBase is RoadPrefab);
+            return TryGetExistingPrefab(entity, out Entity prefab) &&
+                   HasPrefabTrait(prefab, PrefabTraits.NetPrefab);
         }
 
         private bool TryGetPrefabBase(
@@ -401,6 +397,49 @@ namespace AreaBulldozer.Tools
             return (layers & (Game.Net.Layer.TrainTrack | Game.Net.Layer.SubwayTrack | Game.Net.Layer.TramTrack)) != 0 ||
                 HasPrefabTrait(prefab, PrefabTraits.RailwayTrack);
         }
+
+        private const Game.Net.Layer kUtilityLayers =
+            Game.Net.Layer.PowerlineLow | Game.Net.Layer.PowerlineHigh |
+            Game.Net.Layer.WaterPipe | Game.Net.Layer.SewagePipe | Game.Net.Layer.StormwaterPipe;
+
+        private const Game.Net.Layer kNonUtilityLayers =
+            Game.Net.Layer.Road | Game.Net.Layer.PublicTransportRoad | Game.Net.Layer.Pathway |
+            Game.Net.Layer.TrainTrack | Game.Net.Layer.TramTrack | Game.Net.Layer.SubwayTrack |
+            Game.Net.Layer.Fence;
+
+        // Standalone power lines and pipes only (no owner, no road, rail or path layer).
+        private bool IsMainUtilityEdgeEntity(Entity entity)
+        {
+            if (!TryGetNetworkPrefab(entity, out Entity prefab) || !IsMainNetworkEdge(entity) ||
+                EntityManager.HasComponent<Road>(entity) ||
+                EntityManager.HasComponent<RoadData>(prefab) || EntityManager.HasComponent<PathwayData>(prefab))
+            {
+                return false;
+            }
+
+            Game.Net.Layer layers = EntityManager.GetComponentData<NetData>(prefab).m_RequiredLayers;
+            return (layers & kUtilityLayers) != 0 && (layers & kNonUtilityLayers) == 0;
+        }
+
+        private bool MatchesBuildingConditionFilter(Entity entity, AreaBulldozerBuildingConditionFilter filter)
+        {
+            return filter switch
+            {
+                AreaBulldozerBuildingConditionFilter.Abandoned =>
+                    EntityManager.HasComponent<Game.Buildings.Abandoned>(entity),
+                AreaBulldozerBuildingConditionFilter.Destroyed =>
+                    EntityManager.HasComponent<Game.Common.Destroyed>(entity),
+                AreaBulldozerBuildingConditionFilter.Condemned =>
+                    EntityManager.HasComponent<Game.Buildings.Condemned>(entity),
+                _ => true
+            };
+        }
+
+        // Undo would rebuild these as intact buildings.
+        private bool IsDamagedOrAbandonedBuilding(Entity entity) =>
+            EntityManager.HasComponent<Game.Buildings.Abandoned>(entity) ||
+            EntityManager.HasComponent<Game.Common.Destroyed>(entity) ||
+            EntityManager.HasComponent<Game.Buildings.Condemned>(entity);
 
         private bool IsAggregateOwner(
             Entity entity)

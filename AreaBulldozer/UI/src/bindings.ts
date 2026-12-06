@@ -35,6 +35,8 @@ export const BindingKeys = {
     setDeleteRoads: "setDeleteRoads",
     setDeletePaths: "setDeletePaths",
     setDeleteRailways: "setDeleteRailways",
+    setDeleteUtilities: "setDeleteUtilities",
+    setBuildingConditionFilter: "setBuildingConditionFilter",
     setDeleteSurfaces: "setDeleteSurfaces",
     setDeleteStaticObjects: "setDeleteStaticObjects",
 
@@ -241,6 +243,10 @@ export const deleteRailways$ = bindValue<boolean>(
     "deleteRailways",
     false
 );
+
+export const deleteUtilities$ = bindValue<boolean>(mod.id, "deleteUtilities", false);
+
+export const buildingConditionFilter$ = bindValue<number>(mod.id, "buildingConditionFilter", 0);
 
 export const deleteSurfaces$ = bindValue<boolean>(
     mod.id,

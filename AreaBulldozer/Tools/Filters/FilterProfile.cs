@@ -11,6 +11,8 @@ namespace AreaBulldozer.Tools
         private const int HeightShift = 22;
         private const int TreeAgeShift = 24;
         private const int SubElements = 1 << 27;
+        private const int Utilities = 1 << 28;
+        private const int BuildingConditionShift = 29;
 
         // Keep the order stable: each entry is one bit in the saved profile format.
         private static readonly (Func<Setting, bool> Read, Action<Setting, bool> Write)[] Flags =
@@ -84,6 +86,13 @@ namespace AreaBulldozer.Tools
                 filters |= SubElements;
             }
 
+            if (setting.DeleteUtilities)
+            {
+                filters |= Utilities;
+            }
+
+            filters |= ((int)setting.BuildingConditionFilter & 3) << BuildingConditionShift;
+
             for (int index = 0; index < Flags.Length; index++)
             {
                 if (Flags[index].Read(setting))
@@ -104,6 +113,9 @@ namespace AreaBulldozer.Tools
                 setting.AssetFilterPrefabs = "";
             }
             setting.DeleteSubElements = (Filters & SubElements) != 0;
+            setting.DeleteUtilities = (Filters & Utilities) != 0;
+            setting.BuildingConditionFilter =
+                (AreaBulldozerBuildingConditionFilter)((Filters >> BuildingConditionShift) & 3);
             setting.HeightFilter = (AreaBulldozerHeightFilter)((Filters >> HeightShift) & 3);
             setting.TreeAgeFilter = (AreaBulldozerTreeAgeFilter)((Filters >> TreeAgeShift) & 7);
 
@@ -143,7 +155,7 @@ namespace AreaBulldozer.Tools
                     !Guid.TryParseExact(columns[0], "N", out _) ||
                     !IsValidName(columns[1]) ||
                     !int.TryParse(columns[2], NumberStyles.None, CultureInfo.InvariantCulture, out int filters) ||
-                    filters >= (SubElements << 1) ||
+                    filters < 0 ||
                     ((filters >> HeightShift) & 3) > (int)AreaBulldozerHeightFilter.BelowGround ||
                     ((filters >> TreeAgeShift) & 7) > (int)AreaBulldozerTreeAgeFilter.Dead ||
                     ids.Contains(columns[0]) || names.Contains(columns[1]))

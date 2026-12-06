@@ -22,6 +22,14 @@ namespace AreaBulldozer
         Dead = 5
     }
 
+    public enum AreaBulldozerBuildingConditionFilter
+    {
+        All = 0,
+        Abandoned = 1,
+        Destroyed = 2,
+        Condemned = 3
+    }
+
     public enum AreaBulldozerLauncherMode
     {
         Standalone = 0,
@@ -96,6 +104,10 @@ namespace AreaBulldozer
         [SettingsUISection(kSection, kToolGroup)]
         public bool UseFilterProfiles { get; set; }
 
+        // Takes effect with the next city load.
+        [SettingsUISection(kSection, kToolGroup)]
+        public bool PrebuildIndexOnLoad { get; set; }
+
         [SettingsUIHidden]
         public AreaBulldozerHeightFilter HeightFilter { get; set; }
 
@@ -118,6 +130,9 @@ namespace AreaBulldozer
         public bool DeleteBuildings { get; set; }
 
         [SettingsUIHidden]
+        public AreaBulldozerBuildingConditionFilter BuildingConditionFilter { get; set; }
+
+        [SettingsUIHidden]
         public bool DeleteCars { get; set; }
 
         [SettingsUIHidden]
@@ -128,6 +143,9 @@ namespace AreaBulldozer
 
         [SettingsUIHidden]
         public bool DeleteRailways { get; set; }
+
+        [SettingsUIHidden]
+        public bool DeleteUtilities { get; set; }
 
         [SettingsUIHidden]
         public bool DeleteSurfaces { get; set; }
@@ -368,10 +386,12 @@ namespace AreaBulldozer
             DeleteSubElements = false;
             IncludeOverriddenVegetation = false;
             DeleteBuildings = false;
+            BuildingConditionFilter = AreaBulldozerBuildingConditionFilter.All;
             DeleteCars = false;
             DeleteRoads = false;
             DeletePaths = false;
             DeleteRailways = false;
+            DeleteUtilities = false;
             DeleteSurfaces = false;
             DeleteStaticObjects = false;
 
@@ -405,6 +425,7 @@ namespace AreaBulldozer
             UIScale = 100;
             UseCompactToolPanel = false;
             UseFilterProfiles = true;
+            PrebuildIndexOnLoad = true;
 
             LauncherMode = AreaBulldozerLauncherMode.Standalone;
             UseUniversalModMenu = false;
