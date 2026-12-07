@@ -26,6 +26,10 @@ namespace AreaBulldozer.Tools
         private OverlayRenderSystem m_OverlayRenderSystem;
         private ToolOutputBarrier m_ToolOutputBarrier;
 
+        private readonly HashSet<Entity> m_PendingRoadDefinitionOriginals = new();
+        private float m_RoadCleanupStartTime;
+        private float m_NextRoadApplyAllowedTime;
+
         private EntityQuery m_MissingAssetObjectQuery;
         private EntityQuery m_PlantQuery;
         private EntityQuery m_SubObjectOwnerQuery;
@@ -753,6 +757,8 @@ namespace AreaBulldozer.Tools
 
             ClearSelectionPreview();
 
+            applyMode = ApplyMode.None;
+
             CurrentPosition = float3.zero;
             HasValidPosition = false;
             m_IsPointerOverUI = false;
@@ -953,6 +959,92 @@ namespace AreaBulldozer.Tools
             CancelLargeSelectionConfirmation();
         }
 
+        private void CheckRoadDefinitionCleanup()
+        {
+            if (m_PendingRoadDefinitionOriginals.Count == 0)
+            {
+                return;
+            }
+
+            int originalsAlive = 0;
+
+            foreach (Entity original in m_PendingRoadDefinitionOriginals)
+            {
+                if (EntityManager.Exists(original))
+                {
+                    originalsAlive++;
+                }
+            }
+
+            int tempMatches = 0;
+
+            using (EntityQuery tempQuery = EntityManager.CreateEntityQuery(
+                       ComponentType.ReadOnly<Temp>()))
+            using (NativeArray<Temp> temps =
+                       tempQuery.ToComponentDataArray<Temp>(Allocator.Temp))
+            {
+                foreach (Temp temp in temps)
+                {
+                    if (m_PendingRoadDefinitionOriginals.Contains(temp.m_Original))
+                    {
+                        tempMatches++;
+                    }
+                }
+            }
+
+            float elapsed =
+                UnityEngine.Time.unscaledTime - m_RoadCleanupStartTime;
+
+            bool finished =
+                originalsAlive == 0 && tempMatches == 0;
+
+            if (!finished && elapsed < 5f)
+            {
+                return;
+            }
+
+            using (EntityQuery definitionQuery = EntityManager.CreateEntityQuery(
+                       ComponentType.ReadOnly<CreationDefinition>()))
+            using (NativeArray<Entity> definitionEntities =
+                       definitionQuery.ToEntityArray(Allocator.Temp))
+            using (NativeArray<CreationDefinition> definitions =
+                       definitionQuery.ToComponentDataArray<CreationDefinition>(
+                           Allocator.Temp))
+            {
+                EntityCommandBuffer? cleanupBuffer = null;
+
+                try
+                {
+                    cleanupBuffer = m_ToolOutputBarrier.CreateCommandBuffer();
+                }
+                catch (System.Exception)
+                {
+                }
+
+                for (int index = 0; index < definitions.Length; index++)
+                {
+                    if (!m_PendingRoadDefinitionOriginals.Contains(
+                            definitions[index].m_Original))
+                    {
+                        continue;
+                    }
+
+                    if (cleanupBuffer.HasValue)
+                    {
+                        cleanupBuffer.Value.DestroyEntity(definitionEntities[index]);
+                    }
+                    else
+                    {
+                        EntityManager.DestroyEntity(definitionEntities[index]);
+                    }
+                }
+            }
+
+            m_PendingRoadDefinitionOriginals.Clear();
+            m_NextRoadApplyAllowedTime =
+                UnityEngine.Time.unscaledTime + 0.75f;
+        }
+
         protected override JobHandle OnUpdate(
             JobHandle inputDeps)
         {
@@ -987,6 +1079,9 @@ namespace AreaBulldozer.Tools
                 if (!held) m_AssetDeleteWaitForRelease = false;
                 return inputDeps;
             }
+
+            FlushQueuedBrushDeletionIfReleased();
+            CheckRoadDefinitionCleanup();
 
             bool rotating = UpdateSquareRotationInput();
             UpdateHeightView();
