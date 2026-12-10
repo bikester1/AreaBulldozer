@@ -4,7 +4,10 @@ namespace AreaBulldozer.Tools
 {
     public partial class AreaBulldozerToolSystem
     {
-        // Update interval for continuous deletion (seconds)
+        // Update interval for continuous deletion (seconds). The deletion
+        // commands are now written by a job into ToolOutputBarrier, so the
+        // barrier applies them at the safe structural-change point; the
+        // interval only controls how often the brush samples the drag.
         private const float kContinuousDeleteUpdateInterval = 0.05f;
 
         // Green visual feedback duration
@@ -47,6 +50,64 @@ namespace AreaBulldozer.Tools
             }
         }
 
+        private void ClearQueuedBrushDeletion()
+        {
+            m_QueuedBrushDeletion.Clear();
+            m_QueuedBrushUndoTargets.Clear();
+            m_QueuedBrushNetworkEdges = 0;
+        }
+
+        private void FlushQueuedBrushDeletionIfReleased()
+        {
+            if (m_QueuedBrushDeletion.Count == 0)
+            {
+                return;
+            }
+
+            if (ApplyHeld)
+            {
+                return;
+            }
+
+            if (UnityEngine.Time.unscaledTime <
+                m_NextRoadApplyAllowedTime)
+            {
+                return;
+            }
+
+            // The gather in DeleteSelectedObjectsCore is replaced by the
+            // queued set, but it still needs a valid position.
+            CurrentPosition =
+                m_LastContinuousDeletePosition;
+
+            HasValidPosition = true;
+            m_ContinuousDeleteActive = false;
+            m_ApplyQueuedBrushDeletion = true;
+
+            int queuedObjects =
+                m_QueuedBrushDeletion.Count;
+
+            int queuedNetworkEdges =
+                m_QueuedBrushNetworkEdges;
+
+            DeleteSelectedObjects();
+
+            bool consumed =
+                !m_ApplyQueuedBrushDeletion;
+
+            if (!consumed)
+            {
+                return;
+            }
+
+            ClearQueuedBrushDeletion();
+
+            SafeLogInfo(
+                $"Area Bulldozer: deleted {queuedNetworkEdges} queued " +
+                $"network edges ({queuedObjects} objects).");
+
+        }
+
         private void UpdateContinuousDeleteInput()
         {
             if (UseFreeAreaPolygon)
@@ -75,6 +136,10 @@ namespace AreaBulldozer.Tools
 
             if (released || !held)
             {
+                // FlushQueuedBrushDeletionIfReleased (called from
+                // OnToolUpdate) handles the queued apply, including the
+                // cooldown. Do not clear the queue here; it may still need
+                // to wait for the previous network rebuild to finish.
                 ResetContinuousDeleteState();
                 return;
             }
@@ -82,7 +147,9 @@ namespace AreaBulldozer.Tools
             if (pressed)
             {
                 m_ContinuousStrokeRecordedDeletion = false;
-                DeleteSelectedObjects();
+                m_ApplyQueuedBrushDeletion = false;
+
+                DeleteSelectedObjects(queueOnly: true);
 
                 m_LastContinuousDeletePosition =
                     CurrentPosition;
@@ -135,7 +202,9 @@ namespace AreaBulldozer.Tools
                 return;
             }
 
-            DeleteSelectedObjects(continueUndoStroke: true);
+            DeleteSelectedObjects(
+                continueUndoStroke: true,
+                queueOnly: true);
 
             m_LastContinuousDeletePosition =
                 CurrentPosition;

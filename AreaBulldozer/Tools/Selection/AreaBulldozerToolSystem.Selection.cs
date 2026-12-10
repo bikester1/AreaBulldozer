@@ -1,9 +1,14 @@
 using AreaBulldozer.Diagnostics;
+using Colossal.Mathematics;
 using Game.Common;
 using Game.Net;
 using Game.Objects;
+using Game.Prefabs;
+using Game.Tools;
 using System.Collections.Generic;
+using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 
 namespace AreaBulldozer.Tools
@@ -13,14 +18,192 @@ namespace AreaBulldozer.Tools
 
         private readonly HashSet<Entity> m_DeleteSegmentEntities = new();
 
-        private void DeleteSelectedObjects(bool continueUndoStroke = false)
+        private readonly HashSet<Entity> m_QueuedBrushDeletion = new();
+        private readonly Dictionary<Entity, SpatialCandidate> m_QueuedBrushUndoTargets = new();
+        private int m_QueuedBrushNetworkEdges;
+        private bool m_ApplyQueuedBrushDeletion;
+        private struct WriteDeletionCommandsJob : IJob
+        {
+            [ReadOnly]
+            public NativeArray<Entity> DeletedEntities;
+
+            [ReadOnly]
+            public NativeArray<Entity> UpdatedEntities;
+
+            public EntityCommandBuffer CommandBuffer;
+
+            public void Execute()
+            {
+                for (int index = 0; index < DeletedEntities.Length; index++)
+                {
+                    CommandBuffer.AddComponent<Deleted>(DeletedEntities[index]);
+                }
+
+                for (int index = 0; index < UpdatedEntities.Length; index++)
+                {
+                    CommandBuffer.AddComponent<Updated>(UpdatedEntities[index]);
+                }
+            }
+        }
+
+        private void ScheduleDeletionCommands(
+            EntityCommandBuffer commandBuffer,
+            HashSet<Entity> deletedEntities,
+            HashSet<Entity> updatedEntities)
+        {
+            NativeArray<Entity> deletedArray =
+                new NativeArray<Entity>(
+                    deletedEntities.Count,
+                    Allocator.TempJob,
+                    NativeArrayOptions.UninitializedMemory);
+
+            NativeArray<Entity> updatedArray =
+                new NativeArray<Entity>(
+                    updatedEntities.Count,
+                    Allocator.TempJob,
+                    NativeArrayOptions.UninitializedMemory);
+
+            int index = 0;
+
+            foreach (Entity entity in deletedEntities)
+            {
+                deletedArray[index++] = entity;
+            }
+
+            index = 0;
+
+            foreach (Entity entity in updatedEntities)
+            {
+                updatedArray[index++] = entity;
+            }
+
+            JobHandle jobHandle = default;
+
+            bool scheduled =
+                deletedEntities.Count > 0 ||
+                updatedEntities.Count > 0;
+
+            if (scheduled)
+            {
+                jobHandle = new WriteDeletionCommandsJob
+                {
+                    DeletedEntities = deletedArray,
+                    UpdatedEntities = updatedArray,
+                    CommandBuffer = commandBuffer
+                }.Schedule();
+
+                m_ToolOutputBarrier.AddJobHandleForProducer(jobHandle);
+            }
+
+            if (deletedArray.IsCreated)
+            {
+                deletedArray.Dispose(jobHandle);
+            }
+
+            if (updatedArray.IsCreated)
+            {
+                updatedArray.Dispose(jobHandle);
+            }
+        }
+
+        private void QueueRoadDeletionDefinition(
+            EntityCommandBuffer commandBuffer,
+            Entity edgeEntity)
+        {
+            // ApplyNetSystem (and the other apply systems) are driven by the
+            // active tool's apply mode. Without this the definition/temp is
+            // generated but never applied, so the original road stays alive.
+            applyMode = ApplyMode.Apply;
+            Edge edge =
+                EntityManager.GetComponentData<Edge>(edgeEntity);
+
+            CreationDefinition definition =
+                default;
+
+            definition.m_Original = edgeEntity;
+
+            definition.m_Flags |= CreationFlags.Delete;
+
+            Entity definitionEntity =
+                commandBuffer.CreateEntity();
+
+            commandBuffer.AddComponent(definitionEntity, definition);
+            commandBuffer.AddComponent<Updated>(definitionEntity);
+
+            m_PendingRoadDefinitionOriginals.Add(edgeEntity);
+            m_RoadCleanupStartTime = UnityEngine.Time.unscaledTime;
+            m_NextRoadApplyAllowedTime = float.MaxValue;
+
+            Curve curve =
+                EntityManager.GetComponentData<Curve>(edgeEntity);
+
+            NetCourse course =
+                default;
+
+            course.m_Curve = curve.m_Bezier;
+            course.m_Length = MathUtils.Length(course.m_Curve);
+            course.m_FixedIndex =
+                EntityManager.HasComponent<Fixed>(edgeEntity)
+                    ? EntityManager.GetComponentData<Fixed>(edgeEntity).m_Index
+                    : -1;
+
+            course.m_StartPosition.m_Entity = edge.m_Start;
+            course.m_StartPosition.m_Position = course.m_Curve.a;
+            course.m_StartPosition.m_Rotation =
+                NetUtils.GetNodeRotation(
+                    MathUtils.StartTangent(course.m_Curve));
+            course.m_StartPosition.m_CourseDelta = 0f;
+
+            course.m_EndPosition.m_Entity = edge.m_End;
+            course.m_EndPosition.m_Position = course.m_Curve.d;
+            course.m_EndPosition.m_Rotation =
+                NetUtils.GetNodeRotation(
+                    MathUtils.EndTangent(course.m_Curve));
+            course.m_EndPosition.m_CourseDelta = 1f;
+
+            commandBuffer.AddComponent(definitionEntity, course);
+        }
+
+        private void QueueBrushSelection(
+            HashSet<Entity> entitiesToDelete,
+            Dictionary<Entity, SpatialCandidate> undoTargets)
+        {
+            int added = 0;
+
+            foreach (Entity entity in entitiesToDelete)
+            {
+                if (entity == Entity.Null ||
+                    !EntityManager.Exists(entity) ||
+                    m_QueuedBrushDeletion.Contains(entity))
+                {
+                    continue;
+                }
+
+                m_QueuedBrushDeletion.Add(entity);
+                added++;
+
+                if (EntityManager.HasComponent<Edge>(entity))
+                {
+                    m_QueuedBrushNetworkEdges++;
+                }
+
+                if (undoTargets.TryGetValue(
+                        entity,
+                        out SpatialCandidate candidate))
+                {
+                    m_QueuedBrushUndoTargets[entity] = candidate;
+                }
+            }
+        }
+
+        private void DeleteSelectedObjects(bool continueUndoStroke = false, bool queueOnly = false)
         {
             long deleteStart = PerfTrace.Begin();
-            DeleteSelectedObjectsCore(continueUndoStroke);
+            DeleteSelectedObjectsCore(continueUndoStroke, queueOnly);
             PerfTrace.End(PerfTrace.DeleteSelection, deleteStart);
         }
 
-        private void DeleteSelectedObjectsCore(bool continueUndoStroke)
+        private void DeleteSelectedObjectsCore(bool continueUndoStroke, bool queueOnly)
         {
             if (!HasValidPosition)
             {
@@ -57,6 +240,11 @@ namespace AreaBulldozer.Tools
                 return;
             }
 
+            // The deletion code below reads components, buffers and chunks
+            // directly. Finish every tracked game job first so those reads
+            // cannot race with a job that is still writing the network.
+            EntityManager.CompleteAllTrackedJobs();
+
             HashSet<Entity> entitiesToDelete =
                 new();
 
@@ -66,9 +254,6 @@ namespace AreaBulldozer.Tools
             HashSet<Entity> selectedAssetLanes = new();
             Dictionary<Entity, SpatialCandidate> undoTargets = new();
             HashSet<Entity> selectedNetworks = new();
-            // Endpoint nodes of these edges may belong to a building and must stay.
-            HashSet<Entity> edgesKeepingOwnedNodes = new();
-
             int vegetationCount = 0;
             int missingAssetCount = 0;
             int buildingCount = 0;
@@ -392,7 +577,6 @@ namespace AreaBulldozer.Tools
                 {
                     utilityCount++;
                     networkEdgesToDelete.Add(entity);
-                    edgesKeepingOwnedNodes.Add(entity);
                 }
                 else if (candidate.IsSurfaceArea)
                 {
@@ -431,7 +615,6 @@ namespace AreaBulldozer.Tools
                     if (EntityManager.HasComponent<Edge>(entity))
                     {
                         networkEdgesToDelete.Add(entity);
-                        edgesKeepingOwnedNodes.Add(entity);
                         markerNetworkCount++;
                     }
                     else if (EntityManager.HasComponent<Lane>(entity))
@@ -486,6 +669,45 @@ namespace AreaBulldozer.Tools
                 protectedSpawnLocationCount +
                 protectedMarkerNetworkCount;
 
+            if (queueOnly)
+            {
+                QueueBrushSelection(
+                    entitiesToDelete,
+                    undoTargets);
+
+                return;
+            }
+
+            bool applyQueuedBrush = false;
+
+            if (m_ApplyQueuedBrushDeletion)
+            {
+                applyQueuedBrush = true;
+
+                entitiesToDelete =
+                    new HashSet<Entity>(
+                        m_QueuedBrushDeletion);
+
+                undoTargets =
+                    new Dictionary<Entity, SpatialCandidate>(
+                        m_QueuedBrushUndoTargets);
+
+                networkEdgesToDelete.Clear();
+                selectedNetworks.Clear();
+
+                foreach (Entity entity in entitiesToDelete)
+                {
+                    if (EntityManager.HasComponent<Edge>(entity))
+                    {
+                        networkEdgesToDelete.Add(entity);
+                        selectedNetworks.Add(entity);
+                    }
+                }
+
+                m_ApplyQueuedBrushDeletion = false;
+
+            }
+
             if (entitiesToDelete.Count == 0)
             {
                 if (!continueUndoStroke)
@@ -520,9 +742,19 @@ namespace AreaBulldozer.Tools
                     CurrentLargeSelectionThreshold;
 
             bool requiresConfirmation =
+                !applyQueuedBrush &&
                 confirmationEnabled &&
                 (confirmationAlreadyPending ||
                  reachesConfiguredThreshold);
+
+            if (applyQueuedBrush &&
+                reachesConfiguredThreshold)
+            {
+                SafeLogInfo(
+                    $"Area Bulldozer: applying large queued brush " +
+                    $"batch ({entitiesToDelete.Count} objects) without a " +
+                    $"second confirmation.");
+            }
 
             if (requiresConfirmation)
             {
@@ -596,6 +828,12 @@ namespace AreaBulldozer.Tools
                 UnityEngine.Time.unscaledTime +
                 kPreviewUpdateInterval;
 
+            // The deletion commands are written by a job into the game's
+            // ToolOutputBarrier command buffer and registered as a producer.
+            // This is the same pattern the vanilla bulldoze tool uses: the
+            // barrier waits for the job and plays the structural changes at
+            // the game's safe modification point, instead of applying them
+            // in the middle of the tool update.
             EntityCommandBuffer commandBuffer =
                 m_ToolOutputBarrier.CreateCommandBuffer();
 
@@ -644,16 +882,31 @@ namespace AreaBulldozer.Tools
                 if (networkEdgesToDelete.Contains(
                         entity))
                 {
-                    QueueRoadDependencyUpdates(
-                        entity,
-                        networkEdgesToDelete,
-                        queuedDeletedEntities,
-                        queuedUpdatedEntities,
-                        deletedRoadNodes,
-                        updatedRoadNodes,
-                        updatedConnectedRoadEdges,
-                        commandBuffer,
-                        keepOwnedNodes: edgesKeepingOwnedNodes.Contains(entity));
+                    if (EntityManager.HasComponent<Edge>(entity) &&
+                        EntityManager.HasComponent<Curve>(entity))
+                    {
+                        QueueRoadDeletionDefinition(
+                            commandBuffer,
+                            entity);
+
+                        if (undoTargets.TryGetValue(entity, out SpatialCandidate target) &&
+                            !TryRecordDeletionUndo(entity, in target, record: true))
+                        {
+                            m_LastDeletionWithoutUndo++;
+                        }
+
+                        m_ContinuousStrokeRecordedDeletion = true;
+                        queuedCount++;
+                    }
+                    else
+                    {
+                        SafeLogWarn(
+                            $"Area Bulldozer: skipped network entity " +
+                            $"{entity.Index} because it has no Edge/Curve " +
+                            $"component.");
+                    }
+
+                    continue;
                 }
 
                 if (QueueDeletedComponent(entity, queuedDeletedEntities, commandBuffer))
@@ -695,6 +948,11 @@ namespace AreaBulldozer.Tools
                     updatedConnectedRoadEdges.Count,
                     protectedTotal);
 
+                ScheduleDeletionCommands(
+                    commandBuffer,
+                    queuedDeletedEntities,
+                    queuedUpdatedEntities);
+
                 return;
             }
 
@@ -723,207 +981,11 @@ namespace AreaBulldozer.Tools
                 $"{updatedConnectedRoadEdges.Count}, " +
                 $"protected sub-objects ignored: " +
                 $"{protectedTotal}.");
-        }
 
-        private void QueueRoadDependencyUpdates(
-            Entity roadEntity,
-            HashSet<Entity> selectedRoadEdges,
-            HashSet<Entity> queuedDeletedEntities,
-            HashSet<Entity> queuedUpdatedEntities,
-            HashSet<Entity> deletedRoadNodes,
-            HashSet<Entity> updatedRoadNodes,
-            HashSet<Entity> updatedConnectedRoadEdges,
-            EntityCommandBuffer commandBuffer,
-            bool keepOwnedNodes = false)
-        {
-            if (roadEntity == Entity.Null ||
-                !EntityManager.Exists(roadEntity) ||
-                !EntityManager.HasComponent<Edge>(roadEntity))
-            {
-                return;
-            }
-
-            Edge edge =
-                EntityManager.GetComponentData<Edge>(
-                    roadEntity);
-
-            QueueRoadAggregateUpdate(
-                roadEntity,
-                queuedDeletedEntities,
-                queuedUpdatedEntities,
-                commandBuffer);
-
-            QueueRoadEndpointDependencies(
-                roadEntity,
-                edge.m_Start,
-                selectedRoadEdges,
-                queuedDeletedEntities,
-                queuedUpdatedEntities,
-                deletedRoadNodes,
-                updatedRoadNodes,
-                updatedConnectedRoadEdges,
+            ScheduleDeletionCommands(
                 commandBuffer,
-                keepOwnedNodes);
-
-            QueueRoadEndpointDependencies(
-                roadEntity,
-                edge.m_End,
-                selectedRoadEdges,
                 queuedDeletedEntities,
-                queuedUpdatedEntities,
-                deletedRoadNodes,
-                updatedRoadNodes,
-                updatedConnectedRoadEdges,
-                commandBuffer,
-                keepOwnedNodes);
-        }
-        private void QueueRoadAggregateUpdate(
-            Entity roadEntity,
-            HashSet<Entity> queuedDeletedEntities,
-            HashSet<Entity> queuedUpdatedEntities,
-            EntityCommandBuffer commandBuffer)
-        {
-            if (!EntityManager.HasComponent<Owner>(roadEntity))
-            {
-                return;
-            }
-
-            Owner owner =
-                EntityManager.GetComponentData<Owner>(roadEntity);
-
-            if (owner.m_Owner == Entity.Null ||
-                !EntityManager.Exists(owner.m_Owner) ||
-                !EntityManager.HasComponent<Aggregate>(
-                    owner.m_Owner))
-            {
-                return;
-            }
-
-            QueueUpdatedComponent(
-                owner.m_Owner,
-                queuedUpdatedEntities,
-                queuedDeletedEntities,
-                commandBuffer);
-        }
-
-        private void QueueRoadEndpointDependencies(
-            Entity roadEntity,
-            Entity nodeEntity,
-            HashSet<Entity> selectedRoadEdges,
-            HashSet<Entity> queuedDeletedEntities,
-            HashSet<Entity> queuedUpdatedEntities,
-            HashSet<Entity> deletedRoadNodes,
-            HashSet<Entity> updatedRoadNodes,
-            HashSet<Entity> updatedConnectedRoadEdges,
-            EntityCommandBuffer commandBuffer,
-            bool keepOwnedNodes)
-        {
-            if (nodeEntity == Entity.Null ||
-                !EntityManager.Exists(nodeEntity))
-            {
-                return;
-            }
-
-            int remainingConnectedEdges = 0;
-
-            if (EntityManager.HasBuffer<ConnectedEdge>(
-                    nodeEntity))
-            {
-                DynamicBuffer<ConnectedEdge> connectedEdges =
-                    EntityManager.GetBuffer<ConnectedEdge>(
-                        nodeEntity,
-                        true);
-
-                foreach (ConnectedEdge connectedEdge
-                         in connectedEdges)
-                {
-                    Entity connectedEntity =
-                        connectedEdge.m_Edge;
-
-                    if (connectedEntity == Entity.Null ||
-                        connectedEntity == roadEntity ||
-                        selectedRoadEdges.Contains(
-                            connectedEntity) ||
-                        !EntityManager.Exists(
-                            connectedEntity) ||
-                        EntityManager.HasComponent<Deleted>(
-                            connectedEntity))
-                    {
-                        continue;
-                    }
-
-                    remainingConnectedEdges++;
-
-                    int updatedCountBefore =
-                        queuedUpdatedEntities.Count;
-
-                    QueueUpdatedComponent(
-                        connectedEntity,
-                        queuedUpdatedEntities,
-                        queuedDeletedEntities,
-                        commandBuffer);
-
-                    if (queuedUpdatedEntities.Count >
-                        updatedCountBefore)
-                    {
-                        updatedConnectedRoadEdges.Add(
-                            connectedEntity);
-                    }
-
-                    if (!EntityManager.HasComponent<Edge>(
-                            connectedEntity))
-                    {
-                        continue;
-                    }
-
-                    Edge neighboringEdge =
-                        EntityManager.GetComponentData<Edge>(
-                            connectedEntity);
-
-                    QueueRoadNodeUpdate(
-                        neighboringEdge.m_Start,
-                        queuedUpdatedEntities,
-                        queuedDeletedEntities,
-                        updatedRoadNodes,
-                        commandBuffer);
-
-                    QueueRoadNodeUpdate(
-                        neighboringEdge.m_End,
-                        queuedUpdatedEntities,
-                        queuedDeletedEntities,
-                        updatedRoadNodes,
-                        commandBuffer);
-                }
-            }
-
-            // Building connection nodes belong to the building.
-            if (remainingConnectedEdges == 0 &&
-                !(keepOwnedNodes && IsNodeOwnedByOtherObject(nodeEntity)))
-            {
-                int deletedCountBefore =
-                    queuedDeletedEntities.Count;
-
-                QueueDeletedComponent(
-                    nodeEntity,
-                    queuedDeletedEntities,
-                    commandBuffer);
-
-                if (queuedDeletedEntities.Count >
-                    deletedCountBefore)
-                {
-                    deletedRoadNodes.Add(
-                        nodeEntity);
-                }
-
-                return;
-            }
-
-            QueueRoadNodeUpdate(
-                nodeEntity,
-                queuedUpdatedEntities,
-                queuedDeletedEntities,
-                updatedRoadNodes,
-                commandBuffer);
+                queuedUpdatedEntities);
         }
 
         private bool IsNodeOwnedByOtherObject(Entity nodeEntity)
@@ -942,30 +1004,6 @@ namespace AreaBulldozer.Tools
                 (m_PendingDeletion == null || !m_PendingDeletion.Contains(owner));
         }
 
-        private void QueueRoadNodeUpdate(
-            Entity nodeEntity,
-            HashSet<Entity> queuedUpdatedEntities,
-            HashSet<Entity> queuedDeletedEntities,
-            HashSet<Entity> updatedRoadNodes,
-            EntityCommandBuffer commandBuffer)
-        {
-            int updatedCountBefore =
-                queuedUpdatedEntities.Count;
-
-            QueueUpdatedComponent(
-                nodeEntity,
-                queuedUpdatedEntities,
-                queuedDeletedEntities,
-                commandBuffer);
-
-            if (queuedUpdatedEntities.Count >
-                updatedCountBefore)
-            {
-                updatedRoadNodes.Add(
-                    nodeEntity);
-            }
-        }
-
         private bool QueueDeletedComponent(
             Entity entity,
             HashSet<Entity> queuedDeletedEntities,
@@ -979,7 +1017,6 @@ namespace AreaBulldozer.Tools
                 return false;
             }
 
-            commandBuffer.AddComponent<Deleted>(entity);
             return true;
         }
 
@@ -998,9 +1035,6 @@ namespace AreaBulldozer.Tools
             {
                 return;
             }
-
-            commandBuffer.AddComponent<Updated>(
-                entity);
         }
     }
 }
