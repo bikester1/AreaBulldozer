@@ -51,12 +51,14 @@ namespace AreaBulldozer.Tools
             public ConnectedNode[] Connections;
             public bool CarriesElectricity;
             public bool HasTramTrack;
+            public Entity Owner;
+            public bool InOwnerSubNets;
         }
 
         private readonly List<NetworkSnapshot> m_NetworkUndo = new();
         private readonly Dictionary<Entity, NetworkNodeSnapshot> m_NetworkUndoNodes = new();
 
-        private bool TryRecordNetworkForUndo(Entity entity, bool record)
+        private bool TryRecordNetworkForUndo(Entity entity, bool record, Entity owner = default)
         {
             if (!EntityManager.HasComponent<Edge>(entity) ||
                 !EntityManager.HasComponent<Curve>(entity) ||
@@ -99,7 +101,9 @@ namespace AreaBulldozer.Tools
                 HasTramTrack = EntityManager.HasComponent<Game.Net.TramTrack>(entity),
                 Connections = EntityManager.HasBuffer<ConnectedNode>(entity)
                     ? CopyUndoBuffer<ConnectedNode>(entity)
-                    : Array.Empty<ConnectedNode>()
+                    : Array.Empty<ConnectedNode>(),
+                Owner = owner,
+                InOwnerSubNets = owner != Entity.Null && FindOwnerSubNet(owner, entity) >= 0
             });
             return true;
         }
@@ -243,6 +247,7 @@ namespace AreaBulldozer.Tools
                     AddRestoredNetworkEdge(data.m_Start, edge, updated);
                     AddRestoredNetworkEdge(data.m_End, edge, updated);
                     RestoreNetworkConnections(saved, edge, replacements, updated);
+                    RestoreOwnedNetworkLink(saved, edge);
                 }
                 foreach (Entity entity in created)
                 {
@@ -268,6 +273,7 @@ namespace AreaBulldozer.Tools
                     Edge data = EntityManager.GetComponentData<Edge>(edge);
                     RemoveRestoredNetworkEdge(data.m_Start, edge);
                     RemoveRestoredNetworkEdge(data.m_End, edge);
+                    RemoveOwnedNetworkLink(saved.Owner, edge);
                 }
                 for (int i = created.Count - 1; i >= 0; i--)
                 {
@@ -291,7 +297,8 @@ namespace AreaBulldozer.Tools
 
         private bool CanRestoreNetwork(NetworkSnapshot saved)
         {
-            return IsEntityUsable(saved.Prefab) &&
+            return (saved.Owner == Entity.Null || CanRestoreSubElementOwner(saved.Owner)) &&
+                IsEntityUsable(saved.Prefab) &&
                 EntityManager.HasComponent<NetData>(saved.Prefab) &&
                 (saved.Composition.m_Edge == Entity.Null || IsEntityUsable(saved.Composition.m_Edge)) &&
                 (saved.Composition.m_StartNode == Entity.Null || IsEntityUsable(saved.Composition.m_StartNode)) &&

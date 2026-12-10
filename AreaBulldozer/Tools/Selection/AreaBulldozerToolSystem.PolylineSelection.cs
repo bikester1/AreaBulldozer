@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Unity.Mathematics;
-using UnityEngine.InputSystem;
 
 namespace AreaBulldozer.Tools
 {
@@ -390,8 +389,7 @@ namespace AreaBulldozer.Tools
                 return;
             }
 
-            if (Keyboard.current != null &&
-                Keyboard.current.escapeKey.wasPressedThisFrame)
+            if (CancelKeyPressedThisFrame)
             {
                 CancelLargeSelectionConfirmation();
                 ResetPolylineSelection();
@@ -399,8 +397,7 @@ namespace AreaBulldozer.Tools
                 return;
             }
 
-            if (m_RotateSquareHoldAction != null &&
-                m_RotateSquareHoldAction.WasPressedThisFrame())
+            if (SecondaryPressedThisFrame)
             {
                 CancelLargeSelectionConfirmation();
 
@@ -430,8 +427,7 @@ namespace AreaBulldozer.Tools
 
             if (m_IsPointerOverUI ||
                 !HasValidPosition ||
-                m_ApplyAction == null ||
-                !m_ApplyAction.WasPressedThisFrame())
+                !ApplyPressedThisFrame)
             {
                 return;
             }

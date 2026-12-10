@@ -44,6 +44,8 @@ The freeform area allows you to create custom deletion zones of almost any shape
 - Undo: Restore supported objects removed in the last bulldoze action.
 - Optional Filter profiles for saving and loading object filter combinations
 - Ingame UI options panel
+- Asset list protect mode: switch between "Delete only these" and "Protect these". In protect mode, listed assets are never deleted while all other objects follow the active filters.
+- Vegetation thinning: remove only a set share (10–100 %) of the selected vegetation, spread randomly. Each new click or brush stroke thins the remaining plants again.
 
 
 **Object filters**
@@ -166,7 +168,7 @@ When reporting a problem, please include:
 	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-area-bulldozer-area-deletion-tool-with-object-filters.1937211/" />
 
 	<!-- Mod version -->
-	<ModVersion Value="2.4.0" />
+	<ModVersion Value="2.4.2" />
 
 	<!--
 	Recommended game version.
@@ -196,11 +198,11 @@ When reporting a problem, please include:
 
 	<ChangeLog>Latest changes
 
-- utilities filter: delete standalone power lines and water, sewage and stormwater pipes.
-- building condition filter: all buildings, Abandoned, Destroyed (including burned down) and Condemned.
-- new option "Prepare search index while loading" (enabled by default): the tool's search index is built during the loading screen, so opening the tool and enabling filters for the first time no longer stutters.
-- background performance improvements and optimizations.
-- fixed crash when deleting many objects</ChangeLog>
+- added vegetation thinning: remove only a set share (10–100 %) of the selected vegetation, spread randomly.
+- added asset list protect mode: switch between "Delete only these" and "Protect these".
+- fixed english fallback texts
+- new tooltips for options settings
+- internal code cleanup</ChangeLog>
 
 	<!--Optional external links for your own mod.-->
 	<ExternalLink Type="github" Url="https://github.com/franky0078/AreaBulldozer" />

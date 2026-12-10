@@ -28,6 +28,7 @@ export const BindingKeys = {
     setDeleteTrees: "setDeleteTrees",
     undoDeletion: "undoDeletion",
     setTreeAgeFilter: "setTreeAgeFilter",
+    setVegetationThinning: "setVegetationThinning",
     setIncludeOverriddenVegetation: "setIncludeOverriddenVegetation",
     setProtectAssetVegetation: "setProtectAssetVegetation",
     setDeleteBuildings: "setDeleteBuildings",
@@ -50,6 +51,7 @@ export const BindingKeys = {
     setDeleteMarkerNetworks: "setDeleteMarkerNetworks",
     setDimMarkerBackground: "setDimMarkerBackground",
     setMarkerBackgroundDarkness: "setMarkerBackgroundDarkness",
+    setSelectionLineThickness: "setSelectionLineThickness",
 
     setDeleteBuildingSubObjects: "setDeleteBuildingSubObjects",
     setDeleteNetworkSubObjects: "setDeleteNetworkSubObjects",
@@ -201,6 +203,7 @@ export const deleteTrees$ = bindValue<boolean>(
 );
 
 export const treeAgeFilter$ = bindValue<number>(mod.id, "treeAgeFilter", 0);
+export const vegetationThinning$ = bindValue<number>(mod.id, "vegetationThinning", 100);
 
 export const protectAssetVegetation$ = bindValue<boolean>(
     mod.id,
@@ -314,6 +317,12 @@ export const markerBackgroundDarkness$ = bindValue<number>(
     mod.id,
     "markerBackgroundDarkness",
     40
+);
+
+export const selectionLineThickness$ = bindValue<number>(
+    mod.id,
+    "selectionLineThickness",
+    65
 );
 
 export const deleteBuildingSubObjects$ = bindValue<boolean>(

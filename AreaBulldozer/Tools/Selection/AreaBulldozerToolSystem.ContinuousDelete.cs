@@ -37,11 +37,7 @@ namespace AreaBulldozer.Tools
                     return false;
                 }
 
-                bool held =
-                    m_ApplyAction != null &&
-                    m_ApplyAction.ReadValue<float>() >= 0.5f;
-
-                if (m_ContinuousDeleteActive && held)
+                if (m_ContinuousDeleteActive && ApplyHeld)
                 {
                     return true;
                 }
@@ -67,20 +63,9 @@ namespace AreaBulldozer.Tools
                 return;
             }
 
-            if (m_ApplyAction == null)
-            {
-                ResetContinuousDeleteState();
-                return;
-            }
-
-            bool pressed =
-                m_ApplyAction.WasPressedThisFrame();
-
-            bool released =
-                m_ApplyAction.WasReleasedThisFrame();
-
-            bool held =
-                m_ApplyAction.ReadValue<float>() >= 0.5f;
+            bool pressed = ApplyPressedThisFrame;
+            bool released = ApplyReleasedThisFrame;
+            bool held = ApplyHeld;
 
             if (m_IsPointerOverUI)
             {

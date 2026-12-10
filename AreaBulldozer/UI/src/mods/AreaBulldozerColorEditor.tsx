@@ -140,42 +140,42 @@ export function AreaBulldozerColorEditor({
     const colors: ColorDefinition[] = [
         {
             key: "selection",
-            label: text("ColorSelection", "Normale Auswahl"),
+            label: text("ColorSelection", "Normal selection"),
             value: selectionColor,
             defaultValue: 0xff401a,
             triggerKey: BindingKeys.setSelectionColor,
         },
         {
             key: "confirmation",
-            label: text("ColorConfirmation", "Bestätigung"),
+            label: text("ColorConfirmation", "Confirmation"),
             value: confirmationColor,
             defaultValue: 0xffd91a,
             triggerKey: BindingKeys.setConfirmationColor,
         },
         {
             key: "invalidPolygon",
-            label: text("ColorInvalidPolygon", "Ungültiges Polygon"),
+            label: text("ColorInvalidPolygon", "Invalid polygon"),
             value: invalidPolygonColor,
             defaultValue: 0xff4c91,
             triggerKey: BindingKeys.setInvalidPolygonColor,
         },
         {
             key: "delete",
-            label: text("ColorDeletion", "Aktiver Löschvorgang"),
+            label: text("ColorDeletion", "Active deletion"),
             value: deleteColor,
             defaultValue: 0x1ff238,
             triggerKey: BindingKeys.setDeleteColor,
         },
         {
             key: "surface",
-            label: text("ColorSurfaces", "Ausgewählte Objekte"),
+            label: text("ColorSurfaces", "Selected objects"),
             value: surfaceColor,
             defaultValue: 0x14dbff,
             triggerKey: BindingKeys.setSurfaceColor,
         },
         {
             key: "underground",
-            label: text("ColorUnderground", "Untergrund"),
+            label: text("ColorUnderground", "Underground background"),
             value: undergroundColor,
             defaultValue: 0xb3b3b3,
             triggerKey: BindingKeys.setUndergroundColor,
@@ -241,7 +241,7 @@ export function AreaBulldozerColorEditor({
         <div
             className={styles.editor}
             style={editorStyle}
-            aria-label={text("ColorEditor", "Farbeditor")}
+            aria-label={text("ColorEditor", "Color editor")}
         >
             <div
                 className={[
@@ -253,7 +253,7 @@ export function AreaBulldozerColorEditor({
                     .join(" ")}
                 onMouseDown={onDragStart}
             >
-                <strong>{text("ColorEditor", "Farbeditor")}</strong>
+                <strong>{text("ColorEditor", "Color editor")}</strong>
                 <span>{activeColor.label}</span>
             </div>
 
@@ -299,7 +299,7 @@ export function AreaBulldozerColorEditor({
 
                     <div className={styles.presetArea}>
                         <span className={styles.areaLabel}>
-                            {text("ColorPresets", "Farbvorgaben")}
+                            {text("ColorPresets", "Color presets")}
                         </span>
 
                         <div className={styles.presetList}>
@@ -320,7 +320,7 @@ export function AreaBulldozerColorEditor({
                                             .join(" ")}
                                         style={{ backgroundColor: hex }}
                                         onClick={() => setColor(value)}
-                                        aria-label={`${text("ChooseColor", "Farbe auswählen")} ${hex}`}
+                                        aria-label={`${text("ChooseColor", "Choose color")} ${hex}`}
                                         aria-pressed={value === activeColor.value}
                                     />
                                 );
@@ -329,7 +329,7 @@ export function AreaBulldozerColorEditor({
                     </div>
 
                     <ColorChannel
-                        label={text("ColorRed", "Rot")}
+                        label={text("ColorRed", "Red")}
                         value={channels.red}
                         start={`rgb(0, ${channels.green}, ${channels.blue})`}
                         end={`rgb(255, ${channels.green}, ${channels.blue})`}
@@ -337,7 +337,7 @@ export function AreaBulldozerColorEditor({
                     />
 
                     <ColorChannel
-                        label={text("ColorGreen", "Grün")}
+                        label={text("ColorGreen", "Green")}
                         value={channels.green}
                         start={`rgb(${channels.red}, 0, ${channels.blue})`}
                         end={`rgb(${channels.red}, 255, ${channels.blue})`}
@@ -345,7 +345,7 @@ export function AreaBulldozerColorEditor({
                     />
 
                     <ColorChannel
-                        label={text("ColorBlue", "Blau")}
+                        label={text("ColorBlue", "Blue")}
                         value={channels.blue}
                         start={`rgb(${channels.red}, ${channels.green}, 0)`}
                         end={`rgb(${channels.red}, ${channels.green}, 255)`}
@@ -353,12 +353,12 @@ export function AreaBulldozerColorEditor({
                     />
 
                     {activeKey === "underground" && (
-                        <div>{text("ColorUndergroundHint", "Nur in der Untergrundansicht: Weiß = Original, dunklere Farben = Abdunklung / Tönung.")}</div>
+                        <div>{text("ColorUndergroundHint", "Underground view only: white = original, darker colors = dimming / tint. UI and selection outlines remain unchanged.")}</div>
                     )}
 
                     <div className={styles.hexRow}>
                         <label htmlFor="area-bulldozer-color-hex">
-                            {text("ColorHex", "Hex-Wert")}
+                            {text("ColorHex", "Hex value")}
                         </label>
                         <input
                             id="area-bulldozer-color-hex"
@@ -382,7 +382,7 @@ export function AreaBulldozerColorEditor({
                             className={styles.actionButton}
                             onClick={() => setColor(activeColor.defaultValue)}
                         >
-                            {text("ResetCurrentColor", "Diese Farbe zurücksetzen")}
+                            {text("ResetCurrentColor", "Reset this color")}
                         </button>
 
                         <button
@@ -393,7 +393,7 @@ export function AreaBulldozerColorEditor({
                                 BindingKeys.resetColors
                             )}
                         >
-                            {text("ResetAllColors", "Alle Farben zurücksetzen")}
+                            {text("ResetAllColors", "Reset all colors")}
                         </button>
                     </div>
                 </div>

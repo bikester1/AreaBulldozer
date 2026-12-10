@@ -45,6 +45,7 @@ namespace AreaBulldozer.UISystems
         public const string LastUndoSkipped = "lastUndoSkipped";
         public const string UndoDeletion = "undoDeletion";
         public const string TreeAgeFilter = "treeAgeFilter";
+        public const string VegetationThinning = "vegetationThinning";
         public const string IncludeOverriddenVegetation = "includeOverriddenVegetation";
         public const string ProtectAssetVegetation = "protectAssetVegetation";
         public const string DeleteBuildings = "deleteBuildings";
@@ -68,6 +69,7 @@ namespace AreaBulldozer.UISystems
         public const string DeleteMarkerNetworks = "deleteMarkerNetworks";
         public const string DimMarkerBackground = "dimMarkerBackground";
         public const string MarkerBackgroundDarkness = "markerBackgroundDarkness";
+        public const string SelectionLineThickness = "selectionLineThickness";
 
         public const string DeleteBuildingSubObjects = "deleteBuildingSubObjects";
         public const string DeleteNetworkSubObjects = "deleteNetworkSubObjects";
@@ -102,6 +104,7 @@ namespace AreaBulldozer.UISystems
         public const string SetDeleteSubElements = "setDeleteSubElements";
         public const string SetDeleteTrees = "setDeleteTrees";
         public const string SetTreeAgeFilter = "setTreeAgeFilter";
+        public const string SetVegetationThinning = "setVegetationThinning";
         public const string SetIncludeOverriddenVegetation = "setIncludeOverriddenVegetation";
         public const string SetProtectAssetVegetation = "setProtectAssetVegetation";
         public const string SetDeleteBuildings = "setDeleteBuildings";
@@ -123,6 +126,7 @@ namespace AreaBulldozer.UISystems
         public const string SetDeleteMarkerNetworks = "setDeleteMarkerNetworks";
         public const string SetDimMarkerBackground = "setDimMarkerBackground";
         public const string SetMarkerBackgroundDarkness = "setMarkerBackgroundDarkness";
+        public const string SetSelectionLineThickness = "setSelectionLineThickness";
 
         public const string SetDeleteBuildingSubObjects = "setDeleteBuildingSubObjects";
         public const string SetDeleteNetworkSubObjects = "setDeleteNetworkSubObjects";

@@ -7,7 +7,6 @@ using System.Collections.Generic;
 using System.Text;
 using Unity.Entities;
 using Unity.Jobs;
-using UnityEngine.InputSystem;
 
 namespace AreaBulldozer.Tools
 {
@@ -62,9 +61,11 @@ namespace AreaBulldozer.Tools
             if (!(Mod.Settings?.AssetFilterEnabled ?? false)) return true;
             EnsureAssetFilter();
             entity = GetSelectedCarRoot(entity);
-            // An active empty or unresolved list deliberately selects nothing.
-            return EntityManager.HasComponent<PrefabRef>(entity) &&
+            bool listed = EntityManager.HasComponent<PrefabRef>(entity) &&
                 m_AssetFilterPrefabs.Contains(EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab);
+            // Include mode: an active empty or unresolved list deliberately selects nothing.
+            // Protect mode: listed assets stay, everything else follows the category filters.
+            return Mod.Settings.AssetFilterExclude ? !listed : listed;
         }
 
         internal string GetAssetFilterItems()
@@ -266,8 +267,7 @@ namespace AreaBulldozer.Tools
 
         private JobHandle UpdateAssetPicker(JobHandle inputDeps)
         {
-            if (Keyboard.current?.escapeKey.wasPressedThisFrame == true ||
-                Mouse.current?.rightButton.wasPressedThisFrame == true)
+            if (CancelKeyPressedThisFrame || SecondaryPressedThisFrame)
             {
                 SetAssetPicker(false);
                 return inputDeps;
@@ -277,8 +277,7 @@ namespace AreaBulldozer.Tools
                 EnsureSpatialIndexReady();
             }
 
-            bool held = m_ApplyAction?.ReadValue<float>() >= 0.5f || Mouse.current?.leftButton.isPressed == true;
-            if (!held) m_AssetPickerWaitForRelease = false;
+            if (!ApplyHeld) m_AssetPickerWaitForRelease = false;
             Entity target = Entity.Null;
             PrefabBase prefab = null;
             if (!m_IsPointerOverUI && GetRaycastResult(out Entity rayEntity, out _))
@@ -303,7 +302,7 @@ namespace AreaBulldozer.Tools
             }
             HasValidPosition = false;
             if (!m_AssetPickerWaitForRelease && !m_IsPointerOverUI && prefab != null &&
-                (m_ApplyAction?.WasPressedThisFrame() == true || Mouse.current?.leftButton.wasPressedThisFrame == true))
+                ApplyPressedThisFrame)
             {
                 var ids = AssetFilterSettings.Read(Mod.Settings?.AssetFilterPrefabs);
                 string id = prefab.GetPrefabID().ToUrlSegment();
@@ -315,7 +314,8 @@ namespace AreaBulldozer.Tools
                     Mod.Settings.AssetFilterPrefabs = string.Join("\n", ids);
                     Mod.Settings.AssetFilterEnabled = true;
                     RecordAssetSelectionUndo(before);
-                    EnablePickedAssetCategory(target);
+                    // Protecting an asset must not switch on its deletion category.
+                    if (!Mod.Settings.AssetFilterExclude) EnablePickedAssetCategory(target);
                     if (Mod.DiagnosticLoggingEnabled && IsPedestrianAccessLocation(target))
                     {
                         SafeLogInfo($"Pedestrian Access Location picked: transform {EntityManager.HasComponent<Game.Objects.Transform>(target)}, " +

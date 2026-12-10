@@ -10,6 +10,7 @@ import styles from "./AreaBulldozerAssetSelection.module.scss";
 
 const items$ = bindValue<string>(mod.id, "assetFilterItems", "[]");
 const enabled$ = bindValue<boolean>(mod.id, "assetFilterEnabled", false);
+const exclude$ = bindValue<boolean>(mod.id, "assetFilterExclude", false);
 const picker$ = bindValue<boolean>(mod.id, "assetPickerActive", false);
 const undoCount$ = bindValue<number>(mod.id, "assetSelectionUndoCount", 0);
 type Text = (key: string, fallback: string) => string;
@@ -95,7 +96,7 @@ export function AreaBulldozerAssetSelectionButton({ text, scale, compact }: { te
     const icon = (compact ? 16 : 18) * scale;
     const buttonStyle = { height: `${size}rem`, minWidth: `${size}rem`, fontSize: `${12 * scale}rem` };
     return <div className={styles.launcher} onMouseDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-        <Tooltip title={text("AssetListOpen", "Assetliste öffnen")} description={text("AssetProfileHint", "Die Assetliste wird mit eigenen Filterprofilen gespeichert.")}>
+        <Tooltip title={text("AssetListOpen", "Open asset list")} description={text("AssetProfileHint", "The current list is cleared at the next game launch. Custom filter profiles can permanently store their asset lists.")}>
         <button type="button" style={buttonStyle} className={visible || enabled ? styles.selected : ""}
             aria-pressed={visible}
             onClick={() => {
@@ -103,10 +104,10 @@ export function AreaBulldozerAssetSelectionButton({ text, scale, compact }: { te
                 if (visible) trigger(mod.id, "setAssetPicker", false);
             }}>
             <span style={{ width: `${icon}rem`, height: `${icon}rem` }}><ListIcon /></span>
-            <span className={styles.launchLabel}>{`${text("AssetList", "Assetliste")} (${items.length})`}</span>
+            <span className={styles.launchLabel}>{`${text("AssetList", "Asset list")} (${items.length})`}</span>
             {enabled && <span className={styles.activeDot} />}
         </button></Tooltip>
-        <Tooltip title={text("AssetPicker", "Assets mit Pipette aufnehmen")} description={text("AssetPickerHint", "Objekte anklicken, um ihre Assets aufzunehmen. Rechtsklick oder Esc beendet die Pipette.")}>
+        <Tooltip title={text("AssetPicker", "Pick assets with eyedropper")} description={text("AssetPickerHint", "Click objects to add their assets. Right-click or Esc ends picking.")}>
         <button type="button" style={{ ...buttonStyle, width: `${size}rem` }} className={`${styles.pipetteButton} ${picking ? styles.pipetteSelected : ""}`}
             aria-pressed={picking}
             onClick={() => { showWindow(true); trigger(mod.id, "setAssetPicker", !picking); }}>
@@ -120,6 +121,7 @@ export function AreaBulldozerAssetSelectionWindow() {
     const active = useSafeValue("isToolActive$", isToolActive$, false);
     const scale = getToolPanelScale(useSafeValue("uiScale$", uiScale$, 100));
     const enabled = useSafeValue("assetFilterEnabled$", enabled$, false);
+    const exclude = useSafeValue("assetFilterExclude$", exclude$, false);
     const picking = useSafeValue("assetPickerActive$", picker$, false);
     const undoCount = useSafeValue("assetSelectionUndoCount$", undoCount$, 0);
     const items = useAssetItems();
@@ -216,25 +218,25 @@ export function AreaBulldozerAssetSelectionWindow() {
             setDragging(true);
             setPointer(true);
         }}>
-            <Tooltip title={text("AssetProfileHint", "Die Assetliste wird mit eigenen Filterprofilen gespeichert.")}>
-                <strong style={{ fontSize: `${13 * scale}rem`, lineHeight: `${18 * scale}rem` }}>{`${text("AssetList", "Assetliste")} (${items.length})`}</strong>
+            <Tooltip title={text("AssetProfileHint", "The current list is cleared at the next game launch. Custom filter profiles can permanently store their asset lists.")}>
+                <strong style={{ fontSize: `${13 * scale}rem`, lineHeight: `${18 * scale}rem` }}>{`${text("AssetList", "Asset list")} (${items.length})`}</strong>
             </Tooltip>
-            <Tooltip title={text("AssetListClose", "Assetliste schließen")}>
+            <Tooltip title={text("AssetListClose", "Close asset list")}>
                 <button type="button" style={{ width: `${18 * scale}rem`, height: `${22 * scale}rem`, fontSize: `${13 * scale}rem` }} onClick={close}>×</button>
             </Tooltip>
         </div>
         <div className={styles.controls}>
             <div className={styles.actions}>
-                <Tooltip title={text("AssetPicker", "Assets mit Pipette aufnehmen")} description={text("AssetPickerHint", "Objekte anklicken, um ihre Assets aufzunehmen. Rechtsklick oder Esc beendet die Pipette.")}>
+                <Tooltip title={text("AssetPicker", "Pick assets with eyedropper")} description={text("AssetPickerHint", "Click objects to add their assets. Right-click or Esc ends picking.")}>
                 <button type="button" className={picking ? styles.selected : ""} aria-pressed={picking}
                     onClick={() => trigger(mod.id, "setAssetPicker", !picking)}><PipetteIcon />
-                    <span>{picking ? text("AssetPickerFinish", "Aufnahme beenden") : text("AssetPicker", "Assets mit Pipette aufnehmen")}</span></button></Tooltip>
-                <Tooltip title={text("AssetListClear", "Liste leeren")}>
+                    <span>{picking ? text("AssetPickerFinish", "Finish picking") : text("AssetPicker", "Pick assets with eyedropper")}</span></button></Tooltip>
+                <Tooltip title={text("AssetListClear", "Clear list")}>
                 <button type="button" className={!items.length ? styles.disabled : ""} disabled={!items.length}
                     onClick={() => trigger(mod.id, "clearAssetFilter")}>
-                    <span>{text("AssetListClear", "Liste leeren")}</span></button></Tooltip>
-                <Tooltip title={`${text("AssetListUndo", "Listenänderung rückgängig")} (${undoCount})`}
-                    description={text("AssetListUndoHint", "Letzte Änderung der Assetliste rückgängig machen: Pipettenauswahl, Entfernen, Leeren oder Assetfilter umschalten. Der Undo-Pfeil im Werkzeug stellt gelöschte Objekte wieder her.")}>
+                    <span>{text("AssetListClear", "Clear list")}</span></button></Tooltip>
+                <Tooltip title={`${text("AssetListUndo", "Undo list change")} (${undoCount})`}
+                    description={text("AssetListUndoHint", "Undo the last asset list change: picking, removing, clearing or toggling the asset filter. The undo arrow in the tool restores deleted objects.")}>
                     <button type="button" className={`${styles.undoButton} ${undoCount <= 0 ? styles.disabled : ""}`}
                         aria-disabled={undoCount <= 0}
                         onClick={() => { if (undoCount > 0) trigger(mod.id, "undoAssetSelection"); }}>
@@ -242,33 +244,48 @@ export function AreaBulldozerAssetSelectionWindow() {
                     </button>
                 </Tooltip>
             </div>
-            <Tooltip title={text("AssetFilterEnabled", "Nur ausgewählte Assets")} description={text("AssetFilterHint", "Die Liste schränkt die aktiven Objektfilter zusätzlich ein. Höhenfilter und Schutzoptionen gelten weiterhin.")}>
-            <button type="button" className={`${styles.mode} ${enabled ? styles.selected : ""}`}
+            <div className={styles.modeSwitch} role="radiogroup">
+                <Tooltip title={text("AssetFilterModeInclude", "Delete only these")} description={text("AssetFilterModeHint", "Choose whether the list limits deletion to these assets or protects them from deletion.")}>
+                <button type="button" role="radio" aria-checked={!exclude} className={!exclude ? styles.selected : ""}
+                    onClick={() => { if (exclude) trigger(mod.id, "setAssetFilterExclude", false); }}>
+                    <span>{text("AssetFilterModeInclude", "Delete only these")}</span></button></Tooltip>
+                <Tooltip title={text("AssetFilterModeExclude", "Protect these")} description={text("AssetFilterModeHint", "Choose whether the list limits deletion to these assets or protects them from deletion.")}>
+                <button type="button" role="radio" aria-checked={exclude} className={exclude ? styles.protectSelected : ""}
+                    onClick={() => { if (!exclude) trigger(mod.id, "setAssetFilterExclude", true); }}>
+                    <span>{text("AssetFilterModeExclude", "Protect these")}</span></button></Tooltip>
+            </div>
+            <Tooltip title={exclude ? text("AssetFilterExcludeEnabled", "Protect listed assets") : text("AssetFilterEnabled", "Only selected assets")}
+                description={exclude
+                    ? text("AssetFilterExcludeHint", "Listed assets are never deleted. All other objects follow the active object filters, height filter and protection settings.")
+                    : text("AssetFilterHint", "The list further restricts the active object filters. Height filters and protection settings still apply.")}>
+            <button type="button" className={`${styles.mode} ${enabled ? (exclude ? styles.protectSelected : styles.selected) : ""}`}
                 aria-pressed={enabled}
                 onClick={() => trigger(mod.id, "setAssetFilterEnabled", !enabled)}>
                 <span className={styles.checkMark} aria-hidden="true">{enabled && <svg viewBox="0 0 16 16"><path d="m3 8 3 3 7-8" /></svg>}</span>
-                <span>{text("AssetFilterEnabled", "Nur ausgewählte Assets")}</span>
+                <span>{exclude ? text("AssetFilterExcludeEnabled", "Protect listed assets") : text("AssetFilterEnabled", "Only selected assets")}</span>
             </button></Tooltip>
-            {items.length >= 128 && <div className={styles.hint}>{text("AssetListLimit", "Die Liste kann bis zu 128 Assets enthalten. Zum Hinzufügen einen Eintrag entfernen.")}</div>}
+            {items.length >= 128 && <div className={styles.hint}>{text("AssetListLimit", "The list can contain up to 128 assets. Remove an entry to add another.")}</div>}
         </div>
         <div className={styles.list}>
             {!items.length && <div className={styles.empty}>{enabled
-                ? text("AssetFilterEmpty", "Die Liste ist leer. Mit aktivem Assetfilter wird nichts gelöscht.")
-                : text("AssetListEmpty", "Noch keine Assets. Mit der Pipette Objekte im Spiel aufnehmen.")}</div>}
+                ? exclude
+                    ? text("AssetFilterExcludeEmpty", "The list is empty. No assets are protected.")
+                    : text("AssetFilterEmpty", "The list is empty. Nothing is deleted while the asset filter is enabled.")
+                : text("AssetListEmpty", "No assets yet. Use the eyedropper to pick objects in the game.")}</div>}
             {items.map(item => <div key={item.id} className={`${styles.item} ${!item.available ? styles.unavailable : ""}`}>
                 <AssetIcon src={item.icon} />
-                <Tooltip title={item.name} description={!item.available ? text("AssetUnavailable", "Asset nicht verfügbar") : undefined}>
+                <Tooltip title={item.name} description={!item.available ? text("AssetUnavailable", "Asset unavailable") : undefined}>
                 <div className={styles.name}>{item.name}
-                    {!item.available && <small>{text("AssetUnavailable", "Asset nicht verfügbar")}</small>}</div></Tooltip>
-                <Tooltip title={text("AssetRemove", "Aus Liste entfernen")}>
+                    {!item.available && <small>{text("AssetUnavailable", "Asset unavailable")}</small>}</div></Tooltip>
+                <Tooltip title={text("AssetRemove", "Remove from list")}>
                 <button type="button"
-                    aria-label={`${text("AssetRemove", "Aus Liste entfernen")}: ${item.name}`}
+                    aria-label={`${text("AssetRemove", "Remove from list")}: ${item.name}`}
                     onClick={() => trigger(mod.id, "removeAssetFilterItem", item.id)}>×</button></Tooltip>
             </div>)}
         </div>
-        <Tooltip title={text("AssetListResize", "Höhe der Assetliste ändern")}>
+        <Tooltip title={text("AssetListResize", "Resize asset list height")}>
         <div className={styles.resizeGrip} role="separator" aria-orientation="horizontal"
-            aria-label={text("AssetListResize", "Höhe der Assetliste ändern")}
+            aria-label={text("AssetListResize", "Resize asset list height")}
             onMouseDown={event => {
                 if (event.button !== 0) return;
                 event.preventDefault();

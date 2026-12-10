@@ -10,11 +10,13 @@ namespace AreaBulldozer.Tools
 
         public readonly AreaBulldozerHeightFilter HeightFilter;
         public readonly bool AssetFilterEnabled;
+        public readonly bool AssetFilterExclude;
         public readonly string AssetFilterPrefabs;
 
         // Primäre Objektfilter
         public readonly bool DeleteTrees;
         public readonly AreaBulldozerTreeAgeFilter TreeAgeFilter;
+        public readonly int VegetationThinning;
         public readonly bool ProtectAssetVegetation;
         public readonly bool DeleteMissingAssets;
         public readonly bool DeleteSubElements;
@@ -50,10 +52,12 @@ namespace AreaBulldozer.Tools
         {
             HeightFilter = settings.HeightFilter;
             AssetFilterEnabled = settings.AssetFilterEnabled;
+            AssetFilterExclude = settings.AssetFilterExclude;
             AssetFilterPrefabs = settings.AssetFilterPrefabs ?? "";
             DeleteTrees =
                 settings.DeleteTrees;
             TreeAgeFilter = DeleteTrees ? settings.TreeAgeFilter : AreaBulldozerTreeAgeFilter.All;
+            VegetationThinning = DeleteTrees ? AreaBulldozerToolSystem.ClampVegetationThinning(settings.VegetationThinning) : 100;
             DeleteMissingAssets = settings.DeleteMissingAssets;
             DeleteSubElements = settings.DeleteSubElements;
             ProtectAssetVegetation = settings.ProtectAssetVegetation;
@@ -144,12 +148,14 @@ namespace AreaBulldozer.Tools
         {
             return
                 AssetFilterEnabled == other.AssetFilterEnabled &&
+                AssetFilterExclude == other.AssetFilterExclude &&
                 string.Equals(AssetFilterPrefabs, other.AssetFilterPrefabs, StringComparison.Ordinal) &&
                 HeightFilter == other.HeightFilter &&
                 DeleteMissingAssets == other.DeleteMissingAssets &&
                 DeleteSubElements == other.DeleteSubElements &&
                 DeleteTrees == other.DeleteTrees &&
                 TreeAgeFilter == other.TreeAgeFilter &&
+                VegetationThinning == other.VegetationThinning &&
                 ProtectAssetVegetation == other.ProtectAssetVegetation &&
                 IncludeOverriddenVegetation ==
                     other.IncludeOverriddenVegetation &&
@@ -213,8 +219,8 @@ namespace AreaBulldozer.Tools
             hash |= ProtectOwnedObjects ? 1 << 16 : 0;
             hash |= IncludeOverriddenVegetation ? 1 << 17 : 0;
 
-            return unchecked(hash * 397 ^ (AssetFilterEnabled ? 1 : 0) ^
-                (AssetFilterPrefabs?.GetHashCode() ?? 0));
+            return unchecked(hash * 397 ^ (AssetFilterEnabled ? 1 : 0) ^ (AssetFilterExclude ? 2 : 0) ^
+                (VegetationThinning << 2) ^ (AssetFilterPrefabs?.GetHashCode() ?? 0));
         }
 
         public static bool operator ==(

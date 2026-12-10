@@ -14,7 +14,7 @@ export const ToolOptionsVisibility: ModuleRegistryExtend = (Component: any) => {
             original = Component(...args);
         } catch (error) {
             console.error(
-                "[AreaBulldozer] useToolOptionsVisible (Original) hat geworfen.",
+                "[AreaBulldozer] useToolOptionsVisible (original) threw.",
                 error
             );
             return isToolActive;

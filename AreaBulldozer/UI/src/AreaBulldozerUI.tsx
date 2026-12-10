@@ -606,11 +606,11 @@ export function AreaBulldozerLauncher() {
         launcherButtonMovable
             ? text(
                 "LauncherDragHint",
-                "Strg + Linksklick halten und ziehen; loslassen zum Speichern"
+                "Hold Ctrl + left mouse button to move; release to save"
             )
             : text(
                 "ToggleTool",
-                "Area Bulldozer umschalten"
+                "Toggle Area Bulldozer"
             );
 
 

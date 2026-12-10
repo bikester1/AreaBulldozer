@@ -146,6 +146,7 @@
 		<UpToDateCheckInput Include="UI\types\**\*.ts" />
 		<UpToDateCheckInput Include="modversion.props" />
 		<UpToDateCheckInput Include="UI\tools\sync-version.js" />
+		<UpToDateCheckInput Include="UI\tools\check-locales.js" />
 		<UpToDateCheckInput Include="UI\mod.json" />
 		<UpToDateCheckInput Include="UI\package.json" />
 		<UpToDateCheckInput Include="UI\tsconfig.json" />

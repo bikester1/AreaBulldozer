@@ -10,7 +10,6 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
-using UnityEngine.InputSystem;
 
 namespace AreaBulldozer.Tools
 {
@@ -38,10 +37,7 @@ namespace AreaBulldozer.Tools
         private EntityQuery m_SpawnLocationQuery;
         private EntityQuery m_SubLaneOwnerQuery;
 
-        private InputAction m_ApplyAction;
         private bool m_IsPointerOverUI;
-        private InputAction m_RotateSquareHoldAction;
-        private InputAction m_RotateSquareDeltaAction;
 
         private HashSet<Entity> m_HighlightedEntities;
         private HashSet<Entity> m_NextHighlightedEntities;
@@ -502,21 +498,6 @@ namespace AreaBulldozer.Tools
                     }
                 });
 
-            m_ApplyAction = new(
-                "AreaBulldozerApply",
-                InputActionType.Button,
-                "<Mouse>/leftButton");
-
-            m_RotateSquareHoldAction = new(
-                "AreaBulldozerRotateSquareHold",
-                InputActionType.Button,
-                "<Mouse>/rightButton");
-
-            m_RotateSquareDeltaAction = new(
-                "AreaBulldozerRotateSquareDelta",
-                InputActionType.Value,
-                "<Mouse>/delta");
-
             SquareRotationRadians = 0f;
 
             ResetPreviewState();
@@ -594,27 +575,6 @@ namespace AreaBulldozer.Tools
             ResetPolylineSelection();
             ClearSelectionPreview();
 
-            if (m_ApplyAction != null)
-            {
-                m_ApplyAction.Disable();
-                m_ApplyAction.Dispose();
-                m_ApplyAction = null;
-            }
-
-            if (m_RotateSquareHoldAction != null)
-            {
-                m_RotateSquareHoldAction.Disable();
-                m_RotateSquareHoldAction.Dispose();
-                m_RotateSquareHoldAction = null;
-            }
-
-            if (m_RotateSquareDeltaAction != null)
-            {
-                m_RotateSquareDeltaAction.Disable();
-                m_RotateSquareDeltaAction.Dispose();
-                m_RotateSquareDeltaAction = null;
-            }
-
             m_HighlightedEntities?.Clear();
             m_HighlightedEntities = null;
 
@@ -680,9 +640,7 @@ namespace AreaBulldozer.Tools
             PrepareSpatialIndexForActivation();
             UpdateMarkerVisibility();
 
-            m_ApplyAction?.Enable();
-            m_RotateSquareHoldAction?.Enable();
-            m_RotateSquareDeltaAction?.Enable();
+            EnableToolActions();
 
             if (Mod.DiagnosticLoggingEnabled)
             {
@@ -739,9 +697,7 @@ namespace AreaBulldozer.Tools
             requirePipelines = false;
             requireNet = default;
             m_HeightClassifications.Clear();
-            m_ApplyAction?.Disable();
-            m_RotateSquareHoldAction?.Disable();
-            m_RotateSquareDeltaAction?.Disable();
+            m_SecondaryActionEnabled = false;
 
             RestoreMarkerVisibility();
 
@@ -888,24 +844,12 @@ namespace AreaBulldozer.Tools
         {
             if (m_IsPointerOverUI ||
                 !IsRotatableSelection ||
-                m_RotateSquareHoldAction == null ||
-                m_RotateSquareDeltaAction == null)
+                !SecondaryHeld)
             {
                 return false;
             }
 
-            Mouse mouse = Mouse.current;
-            if (m_RotateSquareHoldAction.ReadValue<float>() < 0.5f &&
-                mouse?.rightButton.isPressed != true)
-            {
-                return false;
-            }
-
-            float deltaX = m_RotateSquareDeltaAction.ReadValue<UnityEngine.Vector2>().x;
-            if (math.abs(deltaX) < 0.01f && mouse != null)
-            {
-                deltaX = mouse.delta.ReadValue().x;
-            }
+            float deltaX = PointerDeltaX;
 
             if (!math.isfinite(deltaX) || math.abs(deltaX) < 0.01f)
             {
@@ -974,6 +918,8 @@ namespace AreaBulldozer.Tools
             JobHandle inputDeps)
         {
             if (AssetPickerActive && m_DeletionUndoRequested) SetAssetPicker(false);
+            UpdateSecondaryActionState();
+            AdvanceVegetationThinningSeedIfDue();
             if (AssetPickerActive)
             {
                 UpdateHeightView();
@@ -983,8 +929,7 @@ namespace AreaBulldozer.Tools
             }
             if (m_AssetDeleteWaitForRelease)
             {
-                bool held = m_ApplyAction?.ReadValue<float>() >= 0.5f || Mouse.current?.leftButton.isPressed == true;
-                if (!held) m_AssetDeleteWaitForRelease = false;
+                if (!ApplyHeld) m_AssetDeleteWaitForRelease = false;
                 return inputDeps;
             }
 

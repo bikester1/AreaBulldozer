@@ -80,7 +80,7 @@ export class VanillaComponentResolver {
             )!![entryData[1]]);
         } catch (error) {
             console.error(
-                `[AreaBulldozer] Vanilla-Modul nicht gefunden: ${entryData[0]} -> ${entryData[1]}`,
+                `[AreaBulldozer] Vanilla module not found: ${entryData[0]} -> ${entryData[1]}`,
                 error
             );
             return undefined;

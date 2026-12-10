@@ -131,7 +131,7 @@ export const BackToBulldozer:
             }
             catch (error) {
                 console.error(
-                    "[AreaBulldozer] BackToBulldozer: MouseToolOptions konnte nicht gerendert werden.",
+                    "[AreaBulldozer] BackToBulldozer: MouseToolOptions could not be rendered.",
                     error
                 );
 
@@ -345,8 +345,8 @@ export const BackToBulldozer:
 
 
             const colorTitle = colorEditorOpen
-                ? text("CloseColorEditor", "Farbeditor schließen")
-                : text("OpenColorEditor", "Farbeditor öffnen");
+                ? text("CloseColorEditor", "Close color editor")
+                : text("OpenColorEditor", "Open color editor");
 
             const colorButton = (
                 <button
@@ -386,7 +386,7 @@ export const BackToBulldozer:
                                 <div className={tooltipTheme?.content}>
                                     {text(
                                         "ColorEditorTooltip",
-                                        "Farben mit direkter Vorschau anpassen."
+                                        "Adjusts the selection, confirmation, deletion feedback, selected surface, and invalid polygon colors with a live preview."
                                     )}
                                 </div>
                             </>
@@ -398,7 +398,7 @@ export const BackToBulldozer:
                 : colorButton;
 
 
-            const optionsTitle = text("ToolOptionsTitle", "Optionen");
+            const optionsTitle = text("ToolOptionsTitle", "Options");
             const optionsButton = (
                 <button
                     type="button"
@@ -426,6 +426,7 @@ export const BackToBulldozer:
                 (
                     <CompactToolSection
                         compact={compact}
+                        scale={scale}
                         title={
                             translate(
                                 `${UI_PREFIX}Navigation`,
@@ -481,7 +482,7 @@ export const BackToBulldozer:
             }
             catch (error) {
                 console.error(
-                    "[AreaBulldozer] Zurück-Button konnte nicht in die Tool Options eingefügt werden.",
+                    "[AreaBulldozer] Back button could not be added to the tool options.",
                     error
                 );
 

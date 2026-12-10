@@ -238,6 +238,10 @@ namespace AreaBulldozer.UISystems
                 group,
                 AreaBulldozerUIBindingConstants.TreeAgeFilter,
                 () => (int)(Mod.Settings?.TreeAgeFilter ?? AreaBulldozerTreeAgeFilter.All)));
+            AddUpdateBinding(new GetterValueBinding<int>(
+                group,
+                AreaBulldozerUIBindingConstants.VegetationThinning,
+                () => AreaBulldozerToolSystem.ClampVegetationThinning(Mod.Settings?.VegetationThinning ?? 100)));
             AddBooleanValueBinding(
                 AreaBulldozerUIBindingConstants.ProtectAssetVegetation,
                 () => Mod.Settings?.ProtectAssetVegetation ?? true);
@@ -306,6 +310,12 @@ namespace AreaBulldozer.UISystems
                     group,
                     AreaBulldozerUIBindingConstants.MarkerBackgroundDarkness,
                     () => Mod.Settings?.MarkerBackgroundDarkness ?? 40));
+
+            AddUpdateBinding(
+                new GetterValueBinding<int>(
+                    group,
+                    AreaBulldozerUIBindingConstants.SelectionLineThickness,
+                    () => Mod.Settings?.SelectionLineThickness ?? 65));
 
             AddBooleanValueBinding(
                 AreaBulldozerUIBindingConstants.DeleteBuildingSubObjects,
@@ -532,6 +542,11 @@ namespace AreaBulldozer.UISystems
                 value => ChangeSetting(setting => setting.TreeAgeFilter =
                     (AreaBulldozerTreeAgeFilter)math.clamp(
                         value, (int)AreaBulldozerTreeAgeFilter.All, (int)AreaBulldozerTreeAgeFilter.Dead))));
+            AddBinding(new TriggerBinding<int>(
+                group,
+                AreaBulldozerUIBindingConstants.SetVegetationThinning,
+                value => ChangeSetting(setting => setting.VegetationThinning =
+                    AreaBulldozerToolSystem.ClampVegetationThinning(value))));
             AddBooleanSettingTrigger(
                 AreaBulldozerUIBindingConstants.SetProtectAssetVegetation,
                 (setting, value) => setting.ProtectAssetVegetation = value);
@@ -617,6 +632,14 @@ namespace AreaBulldozer.UISystems
                     value => ChangeSetting(
                         setting => setting.MarkerBackgroundDarkness =
                             math.clamp(value, 10, 70))));
+
+            AddBinding(
+                new TriggerBinding<int>(
+                    group,
+                    AreaBulldozerUIBindingConstants.SetSelectionLineThickness,
+                    value => ChangeSetting(
+                        setting => setting.SelectionLineThickness =
+                            math.clamp(value, 10, 150))));
 
             AddBooleanSettingTrigger(
                 AreaBulldozerUIBindingConstants.SetDeleteBuildingSubObjects,

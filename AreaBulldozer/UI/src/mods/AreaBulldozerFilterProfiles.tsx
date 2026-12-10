@@ -6,6 +6,7 @@ import { BindingKeys } from "../bindings";
 import styles from "./AreaBulldozerCompact.module.scss";
 import { useSafeValue } from "./useSafeValue";
 import { AreaBulldozerTooltip } from "./AreaBulldozerTooltip";
+import { ToolPanelContext } from "./AreaBulldozerToolPanelControls";
 
 const profiles$ = bindValue<string>(mod.id, "filterProfiles", "");
 const activeProfile$ = bindValue<string>(mod.id, "activeFilterProfile", "");
@@ -26,13 +27,17 @@ export function AreaBulldozerFilterProfiles({ text }: Props) {
     const [expanded, setExpanded] = useState(false);
     const [editor, setEditor] = useState<Editor | null>(null);
     const [draft, setDraft] = useState("");
+    const { scale } = React.useContext(ToolPanelContext);
+    // Sizes follow the panel scale; at 100 % the stylesheet values apply unchanged.
+    const rem = (value: number) => scale === 1 ? undefined : `${(value * scale).toFixed(1)}rem`;
+    const buttonStyle: React.CSSProperties = { fontSize: rem(12), minHeight: rem(22) };
 
     const builtIn = [
-        { id: "deadTrees", name: text("ProfileDeadTrees", "Tote Bäume entfernen") },
-        { id: "vegetation", name: text("ProfileVegetation", "Fläche von Vegetation freimachen") },
-        { id: "missingAssets", name: text("ProfileMissing", "Fehlende Assets aufräumen") },
-        { id: "looseProps", name: text("ProfileProps", "Lose Deko entfernen") },
-        { id: "undergroundRail", name: text("ProfileRail", "Unterirdische Gleise entfernen") },
+        { id: "deadTrees", name: text("ProfileDeadTrees", "Remove dead trees") },
+        { id: "vegetation", name: text("ProfileVegetation", "Clear vegetation") },
+        { id: "missingAssets", name: text("ProfileMissing", "Remove missing assets") },
+        { id: "looseProps", name: text("ProfileProps", "Remove loose props") },
+        { id: "undergroundRail", name: text("ProfileRail", "Remove underground tracks") },
     ];
     const custom = React.useMemo(() => data.split("\n")
         .map(row => row.split("\t"))
@@ -41,8 +46,8 @@ export function AreaBulldozerFilterProfiles({ text }: Props) {
 
     const activeCustom = custom.find(profile => profile.id === activeId);
     const current = activeCustom ?? builtIn.find(profile => profile.id === activeId);
-    const currentName = current?.name ?? text("ProfileCurrent", "Aktuelle Filter");
-    const selectedLabel = modified ? `${currentName} · ${text("ProfileModified", "Geändert")}` : currentName;
+    const currentName = current?.name ?? text("ProfileCurrent", "Current filters");
+    const selectedLabel = modified ? `${currentName} · ${text("ProfileModified", "Modified")}` : currentName;
     const profileName = draft.trim();
     const duplicate = custom.some(profile =>
         (editor !== "rename" || profile.id !== activeId) &&
@@ -104,21 +109,21 @@ export function AreaBulldozerFilterProfiles({ text }: Props) {
     };
 
     const choices = (profiles: typeof builtIn) => profiles.map(profile => (
-        <button key={profile.id} type="button" aria-pressed={profile.id === activeId}
+        <button key={profile.id} type="button" style={buttonStyle} aria-pressed={profile.id === activeId}
             className={styles.profileChoice} onClick={() => choose(profile.id)}>
             {profile.name}
         </button>
     ));
 
     return (
-        <div ref={controlRef} className={styles.profileControl}
+        <div ref={controlRef} className={styles.profileControl} style={{ width: rem(226), fontSize: rem(12) }}
             onMouseEnter={() => setPointerInside(true)}
             onMouseLeave={() => setPointerInside(false)}
             onMouseDown={event => event.stopPropagation()}
             onMouseUp={event => event.stopPropagation()}
             onClick={event => event.stopPropagation()}>
             <AreaBulldozerTooltip title={selectedLabel}>
-            <button type="button" className={styles.profileToggle}
+            <button type="button" className={styles.profileToggle} style={{ fontSize: rem(12), minHeight: rem(25) }}
                 aria-expanded={expanded} onClick={() => {
                     if (expanded) {
                         closeMenu();
@@ -128,54 +133,54 @@ export function AreaBulldozerFilterProfiles({ text }: Props) {
                     }
                 }}>
                 <span>{selectedLabel}</span>
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
+                <svg viewBox="0 0 16 16" aria-hidden="true" style={{ width: rem(12), height: rem(12) }}><path d="m3 6 5 5 5-5" /></svg>
             </button></AreaBulldozerTooltip>
             {expanded && (
                 <div className={styles.profileMenu}>
-                    <div className={styles.profileChoices}>
-                        <button type="button" className={styles.profileChoice} aria-pressed={!activeId}
+                    <div className={styles.profileChoices} style={{ maxHeight: rem(168) }}>
+                        <button type="button" style={buttonStyle} className={styles.profileChoice} aria-pressed={!activeId}
                             onClick={() => choose("")}>
-                            {text("ProfileCurrent", "Aktuelle Filter")}
+                            {text("ProfileCurrent", "Current filters")}
                         </button>
                         {custom.length > 0 && <>
-                            <div className={styles.profileGroup}>{text("ProfileCustom", "Eigene Profile")}</div>
+                            <div className={styles.profileGroup}>{text("ProfileCustom", "Custom profiles")}</div>
                             {choices(custom)}
                         </>}
-                        <div className={styles.profileGroup}>{text("ProfileBuiltIn", "Vorgefertigt")}</div>
+                        <div className={styles.profileGroup}>{text("ProfileBuiltIn", "Presets")}</div>
                         {choices(builtIn)}
                     </div>
                     <div className={styles.profileActions}>
-                        <button type="button" onClick={() => startEditor("create")}>{text("ProfileCreate", "Als Profil speichern")}</button>
+                        <button type="button" style={buttonStyle} onClick={() => startEditor("create")}>{text("ProfileCreate", "Save as profile")}</button>
                         {activeCustom && <>
-                            <button type="button" disabled={!modified}
+                            <button type="button" style={buttonStyle} disabled={!modified}
                                 onClick={() => trigger(mod.id, "updateFilterProfile", activeId)}>
-                                {text("ProfileUpdate", "Profil aktualisieren")}
+                                {text("ProfileUpdate", "Update profile")}
                             </button>
-                            <button type="button" onClick={() => startEditor("rename")}>
-                                {text("ProfileRename", "Umbenennen")}
+                            <button type="button" style={buttonStyle} onClick={() => startEditor("rename")}>
+                                {text("ProfileRename", "Rename")}
                             </button>
-                            <button type="button" onClick={() => startEditor("delete")}>
-                                {text("ProfileDelete", "Löschen")}
+                            <button type="button" style={buttonStyle} onClick={() => startEditor("delete")}>
+                                {text("ProfileDelete", "Delete")}
                             </button>
                         </>}
                     </div>
                     {editor === "delete" && activeCustom && (
                         <div className={styles.profileEditor}>
-                            <span>{text("ProfileDeletePrompt", "Dieses eigene Profil löschen?")}</span>
+                            <span>{text("ProfileDeletePrompt", "Delete this custom profile?")}</span>
                             <div className={styles.profileActions}>
-                                <button type="button" onClick={() => {
+                                <button type="button" style={buttonStyle} onClick={() => {
                                     trigger(mod.id, "deleteFilterProfile", activeId);
                                     closeMenu();
-                                }}>{text("ProfileDelete", "Löschen")}</button>
-                                <button type="button" onClick={() => setEditor(null)}>{text("ProfileCancel", "Abbrechen")}</button>
+                                }}>{text("ProfileDelete", "Delete")}</button>
+                                <button type="button" style={buttonStyle} onClick={() => setEditor(null)}>{text("ProfileCancel", "Cancel")}</button>
                             </div>
                         </div>
                     )}
                     {(editor === "create" || editor === "rename") && (
                         <div className={styles.profileEditor}>
-                            <input type="text" maxLength={40} value={draft}
-                                aria-label={text("ProfileName", "Profilname")}
-                                placeholder={text("ProfileName", "Profilname")}
+                            <input type="text" style={buttonStyle} maxLength={40} value={draft}
+                                aria-label={text("ProfileName", "Profile name")}
+                                placeholder={text("ProfileName", "Profile name")}
                                 onChange={event => setDraft(event.target.value)}
                                 onKeyDown={event => {
                                     event.stopPropagation();
@@ -184,10 +189,10 @@ export function AreaBulldozerFilterProfiles({ text }: Props) {
                                         save();
                                     }
                                 }} />
-                            {duplicate && <span role="status">{text("ProfileDuplicate", "Der Name ist bereits vergeben.")}</span>}
+                            {duplicate && <span role="status">{text("ProfileDuplicate", "That name is already in use.")}</span>}
                             <div className={styles.profileActions}>
-                                <button type="button" disabled={invalidName} onClick={save}>{text("ProfileSave", "Speichern")}</button>
-                                <button type="button" onClick={() => setEditor(null)}>{text("ProfileCancel", "Abbrechen")}</button>
+                                <button type="button" style={buttonStyle} disabled={invalidName} onClick={save}>{text("ProfileSave", "Save")}</button>
+                                <button type="button" style={buttonStyle} onClick={() => setEditor(null)}>{text("ProfileCancel", "Cancel")}</button>
                             </div>
                         </div>
                     )}

@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Unity.Mathematics;
-using UnityEngine.InputSystem;
 
 namespace AreaBulldozer.Tools
 {
@@ -59,8 +58,7 @@ namespace AreaBulldozer.Tools
 
             UpdateFreeAreaPolygonPreviewState();
 
-            if (Keyboard.current is not null &&
-                Keyboard.current.escapeKey.wasPressedThisFrame)
+            if (CancelKeyPressedThisFrame)
             {
                 CancelLargeSelectionConfirmation();
                 ResetFreeAreaPolygonRuntimeState();
@@ -69,8 +67,7 @@ namespace AreaBulldozer.Tools
                 return;
             }
 
-            if (m_RotateSquareHoldAction is not null &&
-                m_RotateSquareHoldAction.WasPressedThisFrame())
+            if (SecondaryPressedThisFrame)
             {
                 CancelLargeSelectionConfirmation();
 
@@ -103,8 +100,7 @@ namespace AreaBulldozer.Tools
 
             if (m_IsPointerOverUI ||
                 !HasValidPosition ||
-                m_ApplyAction is null ||
-                !m_ApplyAction.WasPressedThisFrame())
+                !ApplyPressedThisFrame)
             {
                 return;
             }

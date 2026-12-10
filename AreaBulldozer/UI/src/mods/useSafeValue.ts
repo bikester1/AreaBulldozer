@@ -18,7 +18,7 @@ export function useSafeValue<T>(
     useEffect(() => {
         if (!binding || typeof binding.subscribe !== "function") {
             console.error(
-                `[AreaBulldozer] Binding "${name}" ist ungültig und wird übersprungen.`,
+                `[AreaBulldozer] Binding "${name}" is invalid and is skipped.`,
                 binding
             );
             return;
@@ -37,7 +37,7 @@ export function useSafeValue<T>(
             }
         } catch (error) {
             console.error(
-                `[AreaBulldozer] Binding "${name}": subscribe() ist fehlgeschlagen.`,
+                `[AreaBulldozer] Binding "${name}": subscribe() failed.`,
                 error
             );
             return;
@@ -48,7 +48,7 @@ export function useSafeValue<T>(
                 subscription?.dispose();
             } catch (error) {
                 console.error(
-                    `[AreaBulldozer] Binding "${name}": dispose() ist fehlgeschlagen.`,
+                    `[AreaBulldozer] Binding "${name}": dispose() failed.`,
                     error
                 );
             }

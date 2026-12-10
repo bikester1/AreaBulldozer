@@ -49,6 +49,13 @@ namespace AreaBulldozer.Tools
                         return TryRecordVegetationForUndo(entity, record);
                     }
 
+                    if (candidate.IsSegment)
+                    {
+                        return EntityManager.HasComponent<Edge>(entity)
+                            ? TryRecordOwnedNetworkForUndo(entity, record)
+                            : TryRecordSubElementLaneForUndo(entity, record);
+                    }
+
                     bool pointMarker = IsSpawnPointMarker(entity) ||
                         (IsActivityLocationTarget(entity) && TryGetPointMarkerPrefab(entity, out _));
                     return !candidate.IsSegment && !IsBuildingEntity(entity) &&

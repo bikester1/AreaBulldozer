@@ -33,7 +33,7 @@ namespace AreaBulldozer.Tools
         private bool m_DeletionUndoRequested;
 
         internal int DeletionUndoCount => m_VegetationUndo.Count + m_BuildingUndo.Count + m_CarUndo.Count +
-            m_DecorationUndo.Count + m_SurfaceUndo.Count + m_NetworkUndo.Count;
+            m_DecorationUndo.Count + m_SurfaceUndo.Count + m_NetworkUndo.Count + m_SubElementLaneUndo.Count;
 
         private void ClearDeletionUndo()
         {
@@ -44,6 +44,7 @@ namespace AreaBulldozer.Tools
             m_SurfaceUndo.Clear();
             m_NetworkUndo.Clear();
             m_NetworkUndoNodes.Clear();
+            m_SubElementLaneUndo.Clear();
             ClearNetworkTransitUndo();
             m_LastDeletionWithoutUndo = 0;
             m_LastUndoRestored = 0;
@@ -55,6 +56,7 @@ namespace AreaBulldozer.Tools
             if (IsToolActive && DeletionUndoCount > 0)
             {
                 m_DeletionUndoRequested = true;
+                m_DeletionUndoWaitFrames = 0;
             }
         }
 
@@ -171,6 +173,89 @@ namespace AreaBulldozer.Tools
                 : (T?)null;
         }
 
+        private const int kDeletionUndoWaitFrameLimit = 60;
+        private int m_DeletionUndoWaitFrames;
+
+        private Entity FindPendingUndoOriginal()
+        {
+            if (m_PendingDeletion == null || m_PendingDeletion.Count == 0)
+            {
+                return Entity.Null;
+            }
+
+            foreach (NetworkSnapshot saved in m_NetworkUndo)
+            {
+                if (m_PendingDeletion.Contains(saved.Original)) return saved.Original;
+                if (m_PendingDeletion.Contains(saved.Edge.m_Start)) return saved.Edge.m_Start;
+                if (m_PendingDeletion.Contains(saved.Edge.m_End)) return saved.Edge.m_End;
+            }
+
+            foreach (BuildingSnapshot snapshot in m_BuildingUndo)
+            {
+                if (m_PendingDeletion.Contains(snapshot.Original)) return snapshot.Original;
+            }
+
+            foreach (VegetationSnapshot snapshot in m_VegetationUndo)
+            {
+                if (m_PendingDeletion.Contains(snapshot.Original)) return snapshot.Original;
+            }
+
+            foreach (CarSnapshot snapshot in m_CarUndo)
+            {
+                if (m_PendingDeletion.Contains(snapshot.Original)) return snapshot.Original;
+                if (snapshot.Trailers == null) continue;
+                foreach (TrailerSnapshot trailer in snapshot.Trailers)
+                {
+                    if (m_PendingDeletion.Contains(trailer.Original)) return trailer.Original;
+                }
+            }
+
+            foreach (DecorationSnapshot snapshot in m_DecorationUndo)
+            {
+                if (m_PendingDeletion.Contains(snapshot.Original)) return snapshot.Original;
+            }
+
+            foreach (SurfaceSnapshot snapshot in m_SurfaceUndo)
+            {
+                if (m_PendingDeletion.Contains(snapshot.Original)) return snapshot.Original;
+            }
+
+            return FindPendingSubElementLane();
+        }
+
+        // One failing snapshot is skipped instead of blocking every later undo click.
+        private bool TryRestoreForUndo(System.Func<bool> restore, Entity original, string kind)
+        {
+            try
+            {
+                return restore();
+            }
+            catch (System.Exception exception)
+            {
+                SafeLogError($"Deletion undo: could not restore {kind} {DescribeUndoEntity(original)}: {exception}");
+                return false;
+            }
+        }
+
+        private string DescribeUndoEntity(Entity entity)
+        {
+            if (entity == Entity.Null || !EntityManager.Exists(entity))
+            {
+                return $"entity {entity.Index}:{entity.Version} (removed)";
+            }
+
+            string prefabName = "unknown prefab";
+            if (EntityManager.HasComponent<PrefabRef>(entity) &&
+                m_PrefabSystem.TryGetPrefab(EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab, out PrefabBase prefab) &&
+                prefab != null)
+            {
+                prefabName = prefab.name;
+            }
+
+            return $"entity {entity.Index}:{entity.Version} ({prefabName}, deleted {EntityManager.HasComponent<Deleted>(entity)}, " +
+                $"owned {EntityManager.HasComponent<Owner>(entity)})";
+        }
+
         private bool ProcessDeletionUndo()
         {
             if (!m_DeletionUndoRequested)
@@ -179,43 +264,22 @@ namespace AreaBulldozer.Tools
             }
 
             // Wait for the tool's deletion commands to be applied before adding replacements.
-            if (IsNetworkDeletionPending())
+            Entity pending = FindPendingUndoOriginal();
+            if (pending != Entity.Null)
             {
-                return true;
-            }
-
-            foreach (BuildingSnapshot snapshot in m_BuildingUndo)
-            {
-                if (m_PendingDeletion.Contains(snapshot.Original))
+                if (++m_DeletionUndoWaitFrames < kDeletionUndoWaitFrameLimit)
                 {
                     return true;
                 }
+
+                // A deletion that never completes must not lock undo and the brush.
+                SafeLogWarn($"Deletion undo: {DescribeUndoEntity(pending)} was still waiting for deletion after " +
+                    $"{kDeletionUndoWaitFrameLimit} frames. Unfinished deletions are skipped.");
+                m_PendingDeletion.RemoveWhere(entity =>
+                    EntityManager.Exists(entity) && !EntityManager.HasComponent<Deleted>(entity));
             }
 
-            foreach (VegetationSnapshot snapshot in m_VegetationUndo)
-            {
-                if (m_PendingDeletion.Contains(snapshot.Original))
-                {
-                    return true;
-                }
-            }
-
-            foreach (CarSnapshot snapshot in m_CarUndo)
-            {
-                if (m_PendingDeletion.Contains(snapshot.Original) ||
-                    (snapshot.Trailers != null &&
-                     snapshot.Trailers.Exists(trailer => m_PendingDeletion.Contains(trailer.Original))))
-                {
-                    return true;
-                }
-            }
-
-            if (m_DecorationUndo.Exists(snapshot => m_PendingDeletion.Contains(snapshot.Original)) ||
-                m_SurfaceUndo.Exists(snapshot => m_PendingDeletion.Contains(snapshot.Original)))
-            {
-                return true;
-            }
-
+            m_DeletionUndoWaitFrames = 0;
             m_DeletionUndoRequested = false;
             ResetContinuousDeleteState();
             CancelLargeSelectionConfirmation();
@@ -237,7 +301,8 @@ namespace AreaBulldozer.Tools
                         {
                             snapshot.OriginalRoad = restoredRoad;
                         }
-                        if (!occupied.Contains(snapshot.Transform.m_Position) && RestoreBuilding(snapshot))
+                        if (!occupied.Contains(snapshot.Transform.m_Position) &&
+                            TryRestoreForUndo(() => RestoreBuilding(snapshot), snapshot.Original, "building"))
                         {
                             occupied.Add(snapshot.Transform.m_Position);
                             restored++;
@@ -254,7 +319,8 @@ namespace AreaBulldozer.Tools
                 while (m_SurfaceUndo.Count > 0)
                 {
                     int last = m_SurfaceUndo.Count - 1;
-                    if (RestoreSurface(m_SurfaceUndo[last]))
+                    SurfaceSnapshot surface = m_SurfaceUndo[last];
+                    if (TryRestoreForUndo(() => RestoreSurface(surface), surface.Original, "surface"))
                     {
                         restored++;
                     }
@@ -265,26 +331,15 @@ namespace AreaBulldozer.Tools
                     m_SurfaceUndo.RemoveAt(last);
                 }
 
-                while (m_DecorationUndo.Count > 0)
-                {
-                    int last = m_DecorationUndo.Count - 1;
-                    if (RestoreDecoration(m_DecorationUndo[last], restoredChildren))
-                    {
-                        restored++;
-                    }
-                    else
-                    {
-                        skipped++;
-                    }
-                    m_DecorationUndo.RemoveAt(last);
-                }
+                Dictionary<Entity, Entity> restoredObjects = RestoreDecorationsForUndo(restoredChildren, ref restored, ref skipped);
+                RestoreSubElementLanes(restoredNetworks, restoredObjects, ref restored, ref skipped);
 
                 while (m_VegetationUndo.Count > 0)
                 {
                     int last = m_VegetationUndo.Count - 1;
                     VegetationSnapshot snapshot = m_VegetationUndo[last];
 
-                    if (RestoreVegetation(snapshot, restoredChildren))
+                    if (TryRestoreForUndo(() => RestoreVegetation(snapshot, restoredChildren), snapshot.Original, "plant"))
                     {
                         restored++;
                     }
@@ -299,7 +354,8 @@ namespace AreaBulldozer.Tools
                 while (m_CarUndo.Count > 0)
                 {
                     int last = m_CarUndo.Count - 1;
-                    if (RestoreCar(m_CarUndo[last]))
+                    CarSnapshot car = m_CarUndo[last];
+                    if (TryRestoreForUndo(() => RestoreCar(car), car.Original, "car"))
                     {
                         restored++;
                     }

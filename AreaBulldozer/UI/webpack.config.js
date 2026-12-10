@@ -3,6 +3,7 @@ const path = require("path");
 
 // Synchronize before loading mod.json (also covers standalone npm builds).
 require("./tools/sync-version")();
+require("./tools/check-locales")();
 const MOD = require("./mod.json");
 
 const MiniCssExtractPlugin =

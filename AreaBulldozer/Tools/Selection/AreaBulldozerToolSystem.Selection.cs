@@ -494,6 +494,8 @@ namespace AreaBulldozer.Tools
                 }
 
                 CancelLargeSelectionConfirmation();
+                // A click that hits no plant of the current pick still draws a new one.
+                MarkVegetationThinningUsed();
 
                 if (!m_ContinuousDeleteActive)
                 {
@@ -660,12 +662,19 @@ namespace AreaBulldozer.Tools
                         !TryRecordDeletionUndo(entity, in target, record: true))
                     {
                         m_LastDeletionWithoutUndo++;
+                        if (Mod.DiagnosticLoggingEnabled)
+                        {
+                            CountMissingUndo(entity, in target);
+                        }
                     }
 
                     m_ContinuousStrokeRecordedDeletion = true;
                     queuedCount++;
                 }
             }
+
+            MarkVegetationThinningUsed();
+            LogMissingUndoSummary();
 
             if (m_ContinuousDeleteActive)
             {

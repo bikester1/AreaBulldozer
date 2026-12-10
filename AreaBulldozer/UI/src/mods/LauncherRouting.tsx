@@ -90,7 +90,7 @@ export const VanillaBulldozerLauncher: ModuleRegistryExtend = (Component: any) =
         }
         catch (error) {
             console.error(
-                "[AreaBulldozer] Vanilla MouseToolOptions konnte nicht gerendert werden.",
+                "[AreaBulldozer] Vanilla MouseToolOptions could not be rendered.",
                 error
             );
 
@@ -110,7 +110,7 @@ export const VanillaBulldozerLauncher: ModuleRegistryExtend = (Component: any) =
 
         if (typeof Section !== "function") {
             console.error(
-                "[AreaBulldozer] Vanilla Section ist für den Bulldozer-Launcher nicht verfügbar."
+                "[AreaBulldozer] Vanilla Section is not available for the Bulldozer launcher."
             );
 
             return result;
@@ -129,7 +129,7 @@ export const VanillaBulldozerLauncher: ModuleRegistryExtend = (Component: any) =
         const description =
             text(
                 "VanillaLauncherTooltip",
-                "Open Area Bulldozer for deleting multiple objects with a circular or square selection."
+                "Open Area Bulldozer and remove multiple objects with a circular or square selection."
             );
 
         const button = (
@@ -209,7 +209,7 @@ export const VanillaBulldozerLauncher: ModuleRegistryExtend = (Component: any) =
         }
         catch (error) {
             console.error(
-                "[AreaBulldozer] Launcher konnte nicht in die Vanilla-Bulldozer-Optionen eingehängt werden.",
+                "[AreaBulldozer] Launcher could not be added to the vanilla Bulldozer options.",
                 error
             );
 

@@ -54,7 +54,7 @@ function safely(
     }
     catch (error) {
         console.error(
-            `[AreaBulldozer] ${label}: FEHLGESCHLAGEN`,
+            `[AreaBulldozer] ${label}: FAILED`,
             error
         );
     }
@@ -100,12 +100,12 @@ function validateBindings() {
         broken.length > 0
     ) {
         console.error(
-            `[AreaBulldozer] Ungueltige Bindings: ${broken.join(", ")}.`
+            `[AreaBulldozer] Invalid bindings: ${broken.join(", ")}.`
         );
     }
     else if (DEBUG_LOG) {
         console.log(
-            "[AreaBulldozer] Bindings geprüft: alle in Ordnung."
+            "[AreaBulldozer] Bindings checked: all valid."
         );
     }
 }
@@ -121,7 +121,7 @@ const register:
 
 
         safely(
-            "Bindings prüfen",
+            "Check bindings",
             validateBindings
         );
 
@@ -258,7 +258,7 @@ const register:
             ENABLE.BACK_TO_BULLDOZER
         ) {
             safely(
-                "Zurück zum normalen Bulldozer",
+                "Back to normal Bulldozer",
                 () => {
                     moduleRegistry.extend(
                         "game-ui/game/components/tool-options/mouse-tool-options/mouse-tool-options.tsx",
@@ -304,7 +304,7 @@ const register:
 
         if (DEBUG_LOG) {
             console.log(
-                "[AreaBulldozer] UI-Registrierung abgeschlossen."
+                "[AreaBulldozer] UI registration complete."
             );
         }
     };

@@ -37,6 +37,7 @@ namespace AreaBulldozer.Tools
             public Attached? Attachment;
             public ObjectChild? ParentEntry;
             public PointMarkerSnapshot? PointMarker;
+            public bool ParentPending;
         }
 
         private struct SurfaceSnapshot
@@ -51,11 +52,10 @@ namespace AreaBulldozer.Tools
         private readonly List<DecorationSnapshot> m_DecorationUndo = new();
         private readonly List<SurfaceSnapshot> m_SurfaceUndo = new();
 
-        private bool TryRecordDecorationForUndo(Entity entity, bool record, bool pointMarker = false)
+        private bool TryRecordDecorationForUndo(Entity entity, bool record, bool pointMarker = false, int depth = 0)
         {
-            if ((EntityManager.HasBuffer<ObjectChild>(entity) &&
-                 EntityManager.GetBuffer<ObjectChild>(entity, true).Length > 0) ||
-                !EntityManager.HasComponent<ObjectTransform>(entity) ||
+            // Objects with own sub-objects are allowed: deleted children are restored together with them.
+            if (!EntityManager.HasComponent<ObjectTransform>(entity) ||
                 !TryGetUndoPrefab<ObjectData>(entity, out Entity prefab) ||
                 (pointMarker && EntityManager.GetComponentData<ObjectData>(prefab).m_Archetype.Equals(default(EntityArchetype))))
             {
@@ -72,9 +72,11 @@ namespace AreaBulldozer.Tools
                 parent = indexedParent;
             }
 
+            bool parentPending = parent != Entity.Null && IsRestorablePendingDecorationOwner(parent, preview: !record, depth);
             if ((hasIndexedParent && (indexedParent == Entity.Null || indexedParent != parent)) ||
-                (parent != Entity.Null && !CanRestoreDecorationParent(parent, preview: !record)) ||
-                (attachmentParent != Entity.Null && !CanRestoreDecorationParent(attachmentParent, preview: !record)))
+                (parent != Entity.Null && !parentPending && !CanRestoreDecorationParent(parent, preview: !record)) ||
+                (attachmentParent != Entity.Null && !(parentPending && attachmentParent == parent) &&
+                 !CanRestoreDecorationParent(attachmentParent, preview: !record)))
             {
                 return false;
             }
@@ -109,9 +111,91 @@ namespace AreaBulldozer.Tools
                 Relative = ReadUndoComponent<Relative>(entity),
                 Attachment = attachmentParent == Entity.Null ? null : attachment,
                 ParentEntry = parentIndex < 0 ? (ObjectChild?)null : EntityManager.GetBuffer<ObjectChild>(parent, true)[parentIndex],
-                PointMarker = pointMarker ? CapturePointMarker(entity) : (PointMarkerSnapshot?)null
+                PointMarker = pointMarker ? CapturePointMarker(entity) : (PointMarkerSnapshot?)null,
+                ParentPending = parentPending
             });
             return true;
+        }
+
+        // The owner is deleted in the same pass but gets its own undo entry, so the child can follow it.
+        private bool IsRestorablePendingDecorationOwner(Entity owner, bool preview, int depth)
+        {
+            return depth < 4 &&
+                IsEntityUsable(owner, allowOverridden: true) &&
+                IsPendingUndoDeletion(owner, preview) &&
+                !IsBuildingEntity(owner) &&
+                IsStaticObjectEntity(owner) &&
+                TryRecordDecorationForUndo(owner, record: false, depth: depth + 1);
+        }
+
+        // Owners first, then their children with the new owner entity; returns old -> new entity.
+        private Dictionary<Entity, Entity> RestoreDecorationsForUndo(
+            HashSet<Entity> restoredChildren, ref int restored, ref int skipped)
+        {
+            Dictionary<Entity, Entity> restoredObjects = new();
+            List<DecorationSnapshot> waiting = new();
+            for (int i = m_DecorationUndo.Count - 1; i >= 0; i--)
+            {
+                DecorationSnapshot snapshot = m_DecorationUndo[i];
+                if (snapshot.ParentPending)
+                {
+                    waiting.Add(snapshot);
+                }
+                else
+                {
+                    RestoreDecorationForUndo(snapshot, restoredChildren, restoredObjects, ref restored, ref skipped);
+                }
+            }
+
+            bool progress = true;
+            while (waiting.Count > 0 && progress)
+            {
+                progress = false;
+                for (int i = waiting.Count - 1; i >= 0; i--)
+                {
+                    DecorationSnapshot snapshot = waiting[i];
+                    Entity oldParent = snapshot.Parent;
+                    if (!restoredObjects.TryGetValue(oldParent, out Entity newParent))
+                    {
+                        continue;
+                    }
+
+                    waiting.RemoveAt(i);
+                    progress = true;
+                    snapshot.Parent = newParent;
+                    if (snapshot.Owner == oldParent)
+                    {
+                        snapshot.Owner = newParent;
+                    }
+                    if (snapshot.Attachment is Attached attached && attached.m_Parent == oldParent)
+                    {
+                        attached.m_Parent = newParent;
+                        snapshot.Attachment = attached;
+                    }
+                    snapshot.ParentPending = false;
+                    RestoreDecorationForUndo(snapshot, restoredChildren, restoredObjects, ref restored, ref skipped);
+                }
+            }
+
+            // Children whose owner could not be restored.
+            skipped += waiting.Count;
+            m_DecorationUndo.Clear();
+            return restoredObjects;
+        }
+
+        private void RestoreDecorationForUndo(DecorationSnapshot snapshot, HashSet<Entity> restoredChildren,
+            Dictionary<Entity, Entity> restoredObjects, ref int restored, ref int skipped)
+        {
+            Entity created = Entity.Null;
+            if (TryRestoreForUndo(() => RestoreDecoration(snapshot, restoredChildren, out created), snapshot.Original, "object"))
+            {
+                restoredObjects[snapshot.Original] = created;
+                restored++;
+            }
+            else
+            {
+                skipped++;
+            }
         }
 
         private bool CanRestoreDecorationParent(Entity parent, bool preview = false)
@@ -188,8 +272,9 @@ namespace AreaBulldozer.Tools
             return copy;
         }
 
-        private bool RestoreDecoration(DecorationSnapshot saved, HashSet<Entity> restoredChildren)
+        private bool RestoreDecoration(DecorationSnapshot saved, HashSet<Entity> restoredChildren, out Entity restoredEntity)
         {
+            restoredEntity = Entity.Null;
             if (IsEntityUsable(saved.Original, allowOverridden: true) ||
                 !IsEntityUsable(saved.Prefab) || !EntityManager.HasComponent<ObjectData>(saved.Prefab))
             {
@@ -313,6 +398,7 @@ namespace AreaBulldozer.Tools
                     restoredChildren.Add(entity);
                 }
 
+                restoredEntity = entity;
                 return true;
             }
             catch

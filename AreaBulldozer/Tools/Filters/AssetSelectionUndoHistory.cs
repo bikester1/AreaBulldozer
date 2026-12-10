@@ -8,24 +8,28 @@ namespace AreaBulldozer.Tools
     internal readonly struct AssetSelectionState
     {
         internal readonly bool Enabled;
+        internal readonly bool Exclude;
         internal readonly string Prefabs;
 
         internal AssetSelectionState(Setting setting)
         {
             Enabled = setting.AssetFilterEnabled;
+            Exclude = setting.AssetFilterExclude;
             Prefabs = setting.AssetFilterPrefabs ?? "";
         }
 
         internal bool Matches(Setting setting) =>
-            Enabled == setting.AssetFilterEnabled &&
+            Enabled == setting.AssetFilterEnabled && Exclude == setting.AssetFilterExclude &&
             string.Equals(Prefabs, setting.AssetFilterPrefabs ?? "", StringComparison.Ordinal);
 
         internal bool Matches(AssetSelectionState other) =>
-            Enabled == other.Enabled && string.Equals(Prefabs, other.Prefabs, StringComparison.Ordinal);
+            Enabled == other.Enabled && Exclude == other.Exclude &&
+            string.Equals(Prefabs, other.Prefabs, StringComparison.Ordinal);
 
         internal void Apply(Setting setting)
         {
             setting.AssetFilterEnabled = Enabled;
+            setting.AssetFilterExclude = Exclude;
             setting.AssetFilterPrefabs = Prefabs;
         }
     }

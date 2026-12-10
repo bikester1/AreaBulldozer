@@ -94,6 +94,11 @@ namespace AreaBulldozer
         [SettingsUIHidden]
         public bool AssetFilterEnabled { get; set; }
 
+        // Session-only: true protects the listed assets instead of deleting only them.
+        [Colossal.Json.Exclude]
+        [SettingsUIHidden]
+        public bool AssetFilterExclude { get; set; }
+
         [Colossal.Json.Exclude]
         [SettingsUIHidden]
         public string AssetFilterPrefabs { get; set; } = "";
@@ -116,6 +121,10 @@ namespace AreaBulldozer
 
         [SettingsUIHidden]
         public AreaBulldozerTreeAgeFilter TreeAgeFilter { get; set; }
+
+        // Share of the selected vegetation that is removed (10-100 %).
+        [SettingsUIHidden]
+        public int VegetationThinning { get; set; } = 100;
 
         [SettingsUIHidden]
         public bool DeleteMissingAssets { get; set; }
@@ -378,10 +387,12 @@ namespace AreaBulldozer
         public override void SetDefaults()
         {
             AssetFilterEnabled = false;
+            AssetFilterExclude = false;
             AssetFilterPrefabs = "";
             HeightFilter = AreaBulldozerHeightFilter.All;
             DeleteTrees = true;
             TreeAgeFilter = AreaBulldozerTreeAgeFilter.All;
+            VegetationThinning = 100;
             DeleteMissingAssets = false;
             DeleteSubElements = false;
             IncludeOverriddenVegetation = false;

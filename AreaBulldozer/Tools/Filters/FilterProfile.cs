@@ -110,6 +110,7 @@ namespace AreaBulldozer.Tools
             {
                 // A damaged asset list must not turn into an unrestricted brush.
                 setting.AssetFilterEnabled = true;
+                setting.AssetFilterExclude = false;
                 setting.AssetFilterPrefabs = "";
             }
             setting.DeleteSubElements = (Filters & SubElements) != 0;

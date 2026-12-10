@@ -7,16 +7,19 @@ namespace AreaBulldozer.UISystems
     {
         private string m_AssetProfileStorage;
         private bool m_AssetProfileEnabled;
+        private bool m_AssetProfileExclude;
         private string m_AssetProfileSnapshot;
 
         private string GetAssetProfileSelection(Setting setting)
         {
             string stored = setting.AssetFilterPrefabs ?? "";
             if (m_AssetProfileSnapshot == null || m_AssetProfileStorage != stored ||
-                m_AssetProfileEnabled != setting.AssetFilterEnabled)
+                m_AssetProfileEnabled != setting.AssetFilterEnabled ||
+                m_AssetProfileExclude != setting.AssetFilterExclude)
             {
                 m_AssetProfileStorage = stored;
                 m_AssetProfileEnabled = setting.AssetFilterEnabled;
+                m_AssetProfileExclude = setting.AssetFilterExclude;
                 m_AssetProfileSnapshot = AssetFilterSettings.Capture(setting);
             }
             return m_AssetProfileSnapshot;
@@ -28,6 +31,7 @@ namespace AreaBulldozer.UISystems
             AddUpdateBinding(new GetterValueBinding<string>(group, "assetFilterItems", () => m_Tool?.GetAssetFilterItems() ?? "[]"));
             AddUpdateBinding(new GetterValueBinding<bool>(group, "assetPickerActive", () => m_Tool?.AssetPickerActive ?? false));
             AddUpdateBinding(new GetterValueBinding<bool>(group, "assetFilterEnabled", () => Mod.Settings?.AssetFilterEnabled ?? false));
+            AddUpdateBinding(new GetterValueBinding<bool>(group, "assetFilterExclude", () => Mod.Settings?.AssetFilterExclude ?? false));
             AddUpdateBinding(new GetterValueBinding<int>(group, "assetSelectionUndoCount", () => m_Tool?.AssetSelectionUndoCount ?? 0));
             AddBinding(new TriggerBinding(group, "undoAssetSelection", () => m_Tool?.UndoAssetSelection()));
             AddBinding(new TriggerBinding<bool>(group, "setAssetPicker", active => m_Tool?.SetAssetPicker(active)));
@@ -36,6 +40,14 @@ namespace AreaBulldozer.UISystems
                 if (Mod.Settings == null) return;
                 var before = new AssetSelectionState(Mod.Settings);
                 ChangeSetting(setting => setting.AssetFilterEnabled = enabled);
+                m_Tool?.RecordAssetSelectionUndo(before);
+                m_Tool?.NotifyAssetFilterChanged();
+            }));
+            AddBinding(new TriggerBinding<bool>(group, "setAssetFilterExclude", exclude =>
+            {
+                if (Mod.Settings == null) return;
+                var before = new AssetSelectionState(Mod.Settings);
+                ChangeSetting(setting => setting.AssetFilterExclude = exclude);
                 m_Tool?.RecordAssetSelectionUndo(before);
                 m_Tool?.NotifyAssetFilterChanged();
             }));
